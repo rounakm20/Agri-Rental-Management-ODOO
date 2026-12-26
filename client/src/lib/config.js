@@ -1,8 +1,8 @@
 export const CONFIG = {
   businessName: 'Dharti Agri Rentals',
   businessNameHi: 'धरती एग्री रेंटल्स',
-  phone: '9826012345',
-  phoneDisplay: '98260 12345',
+  phone: '6394575886',
+  phoneDisplay: '63945 75886',
   areaHi: 'इंदौर और आसपास के गांव (सांवेर, देपालपुर, महू, हातोद)',
   areaEn: 'Indore and nearby villages (Sanwer, Depalpur, Mhow, Hatod)',
   hoursHi: 'सुबह 6:00 से शाम 7:00 बजे तक',
