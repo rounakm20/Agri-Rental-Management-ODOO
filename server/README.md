@@ -38,6 +38,8 @@ npm run dev
 
 `npm test` clears the database in `TEST_DATABASE_URL`, so never point it at the real one.
 
+To put the app on the internet, see `DEPLOY.md` in the main folder. It starts `production.js`, never `db:seed`.
+
 ## Use this server on the website
 
 In `client/.env` keep `VITE_USE_MOCK=true` and switch on the parts you want. All other pages keep using demo data. Restart the client after the change.
@@ -78,7 +80,7 @@ An operator sees and changes only jobs where they are in the schedule. For any o
 
 - `finish` works out the amount: hours without the stuck time, or acres, times the price. It also saves the real end time on the board, unless the next job already has that time.
 - When the farmer agrees, or staff settle a complaint, the job goes on the bill and the booking becomes `billed`.
-- Photos are saved in `uploads/` (not in Git) under a random name, up to 5 MB. Only owner, staff and operators can open them. `UPLOAD_DIR` changes the folder.
+- Photos and voice notes are saved in the table `files` under a random name, because many hosts wipe the disk. A photo can be up to 5 MB. Only owner, staff and operators can open them.
 - Starting a job early also moves its start on the board to that moment.
 
 ## Bills and payments

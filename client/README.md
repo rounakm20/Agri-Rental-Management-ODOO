@@ -49,7 +49,8 @@ VITE_USE_MOCK=false
 ## Build
 
 ```bash
-npm run build
+npm run build        # the real website, needs the backend
+npm run build:demo   # with the demo data from .env
 npm run preview
 ```
 

@@ -15,6 +15,8 @@ flowchart LR
 
 It is one website that works on both laptop and phone. There is no separate app.
 
+To put it on the internet, see [DEPLOY.md](DEPLOY.md).
+
 ## Main features
 
 1. **CRM tickets:** every call or message is saved with name, number and follow-up date.
@@ -39,7 +41,7 @@ It is one website that works on both laptop and phone. There is no separate app.
 | Backend | Node.js + Express | JavaScript on both sides |
 | Database | **PostgreSQL** | Best fit for bookings and money |
 | Login | Phone number + PIN | Easy for operators |
-| Photos | `uploads` folder | No cloud account needed |
+| Photos | In the database | They survive a restart of the host |
 | Messages | Fake WhatsApp screen first, real WhatsApp later | The demo works without internet |
 
 **Why PostgreSQL and not MongoDB?** Farmers, bookings, jobs, bills and payments are all connected, which suits tables. PostgreSQL also has row locking, and a built-in rule that stops overlapping bookings.
@@ -59,7 +61,7 @@ flowchart TB
         S1["Login check"] --> S2["Role check"] --> S3["Do the work"]
     end
     S3 --> D1[("PostgreSQL<br/>all data")]
-    S3 --> D2["uploads folder<br/>photos"]
+    S3 --> D2[("PostgreSQL<br/>photos")]
     S3 --> D3["Hindi message<br/>fake or real WhatsApp"]
 
     classDef user fill:#fff3e0,stroke:#ef6c00,color:#222
@@ -259,11 +261,10 @@ dharti-agri-rentals/
 │   │   ├── bookMachines.js        # row-level locking
 │   │   ├── makeBill.js            # hours or acres × price
 │   │   └── sendMessage.js         # fake or real WhatsApp
-│   ├── db/
-│   │   ├── connection.js
-│   │   ├── tables.sql             # creates all tables
-│   │   └── sample-data.sql        # demo farmers and machines
-│   └── uploads/                   # photos, not in Git
+│   └── db/
+│       ├── connection.js
+│       ├── tables.sql             # creates all tables
+│       └── sample-data.sql        # demo farmers and machines
 │
 ├── .env.example                   # sample settings
 ├── .gitignore
