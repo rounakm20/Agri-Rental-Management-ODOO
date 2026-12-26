@@ -31,7 +31,7 @@ npm run db:seed
 npm run dev
 ```
 
-`db:setup` creates the database and tables. `db:seed` adds the demo logins, services, land units, machines and operators. Both are safe to run again. After getting new code, run both once more, because it may need new tables.
+`db:setup` creates the database and tables. `db:seed` adds the demo logins, services, land units, machines, operators, small tools and spare part names. Both are safe to run again. After getting new code, run both once more, because it may need new tables.
 
 `npm test` clears the database in `TEST_DATABASE_URL`, so never point it at the real one.
 
