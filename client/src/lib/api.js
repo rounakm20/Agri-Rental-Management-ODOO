@@ -1,4 +1,7 @@
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+// Demo data for every page, but login goes to the real backend
+const REAL_LOGIN = USE_MOCK && import.meta.env.VITE_REAL_LOGIN === 'true';
+const LOGIN_PATHS = ['/login', '/me', '/logout'];
 
 let mockHandlerPromise = null;
 
@@ -9,15 +12,36 @@ async function getMockHandler() {
   return mockHandlerPromise;
 }
 
+// The demo pages check their own demo session, so keep it on the same user
+async function syncMockSession(user) {
+  const { getStore, setSessionUser } = await import('../mocks/store.js');
+  setSessionUser(user ? getStore().users.find((u) => u.phone === user.phone)?.id : null);
+}
+
 export async function api(method, path, body) {
   const upperMethod = String(method || 'GET').toUpperCase();
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+
+  if (REAL_LOGIN && LOGIN_PATHS.includes(normalizedPath)) {
+    try {
+      const user = await callBackend(upperMethod, normalizedPath, body);
+      await syncMockSession(user);
+      return user;
+    } catch (err) {
+      await syncMockSession(null);
+      throw err;
+    }
+  }
 
   if (USE_MOCK) {
     const handleMock = await getMockHandler();
     return handleMock(upperMethod, normalizedPath, body);
   }
 
+  return callBackend(upperMethod, normalizedPath, body);
+}
+
+async function callBackend(upperMethod, normalizedPath, body) {
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
   const options = {
     method: upperMethod,
