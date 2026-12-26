@@ -7,7 +7,7 @@ const easyPin = (pin, phone) =>
 // The first owner comes from the host's settings, because signup makes only farmers.
 // Once there is an owner, these settings do nothing.
 export async function addFirstOwner(pool, { name, phone, pin }) {
-  const found = await pool.query("SELECT 1 FROM users WHERE role = 'owner' AND active LIMIT 1");
+  const found = await pool.query("SELECT 1 FROM users WHERE role = 'owner'");
   if (found.rowCount > 0) return false;
   if (!name?.trim() || !/^\d{10}$/.test(phone ?? '') || !/^\d{6}$/.test(pin ?? '')) {
     throw new Error('There is no owner yet. Set OWNER_NAME, OWNER_PHONE (10 digits) and OWNER_PIN (6 digits), then start again.');

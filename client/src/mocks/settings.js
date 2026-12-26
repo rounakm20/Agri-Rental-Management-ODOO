@@ -22,8 +22,8 @@ export default [
 
       if (!name) throw { status: 400, message: 'Name is required' };
       if (!/^\d{10}$/.test(phone)) throw { status: 400, message: 'Enter a 10-digit phone number' };
-      if (!['owner', 'staff', 'operator'].includes(role)) {
-        throw { status: 400, message: 'Invalid role' };
+      if (!['staff', 'operator'].includes(role)) {
+        throw { status: 400, message: 'Choose staff or operator. There is only one owner.' };
       }
       if (!/^\d{4,6}$/.test(pin)) {
         throw { status: 400, message: 'PIN must be 4 to 6 digits' };
@@ -68,8 +68,8 @@ export default [
         user.phone = phone;
       }
       if (body?.role !== undefined) {
-        if (!['owner', 'staff', 'operator'].includes(body.role)) {
-          throw { status: 400, message: 'Invalid role' };
+        if (user.role === 'owner' || !['staff', 'operator'].includes(body.role)) {
+          throw { status: 400, message: 'Choose staff or operator. There is only one owner.' };
         }
         user.role = body.role;
       }

@@ -10,7 +10,7 @@ import { addUser, changeUser, listTeam } from '../services/users.js';
 const userFields = {
   name: requiredText('Name is required'),
   phone: farmerInput.phone,
-  role: z.enum(['owner', 'staff', 'operator'], { error: 'Invalid role' }),
+  role: z.enum(['staff', 'operator'], { error: 'Choose staff or operator. There is only one owner.' }),
   pin: z.string({ error: 'PIN must be 4 to 6 digits' }).trim().regex(/^\d{4,6}$/, { error: 'PIN must be 4 to 6 digits' }),
 };
 const newUserInput = z.object({ ...userFields, active: z.boolean().default(true) });

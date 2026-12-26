@@ -18,6 +18,9 @@ export default [
       if (!user.active) {
         throw { status: 403, message: 'This account is inactive' };
       }
+      if (body?.role && body.role !== user.role) {
+        throw { status: 409, message: 'This number has a different role' };
+      }
       setSessionUser(user.id);
       return publicUser(user);
     },

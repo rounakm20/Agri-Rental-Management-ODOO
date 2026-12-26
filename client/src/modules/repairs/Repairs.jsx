@@ -267,11 +267,10 @@ export function Repairs() {
         {tab === 'service' ? (
           <Table
             columns={serviceCols}
-            rows={serviceDueApi.data || []}
+            rows={(serviceDueApi.data || []).map((r) => ({ ...r, id: r.resource.id }))}
             loading={serviceDueApi.loading}
             error={serviceDueApi.error}
             onRetry={serviceDueApi.reload}
-            keyField="resource"
             empty={<Empty title="No service items" text="Routine service schedules will show here." />}
           />
         ) : null}

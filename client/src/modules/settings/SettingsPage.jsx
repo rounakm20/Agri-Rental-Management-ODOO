@@ -21,8 +21,8 @@ import { useApi } from '../../lib/useApi.js';
 
 const REAL = { real: REAL_STAFF_BOOKINGS };
 
+// There is only one owner, so nobody else can get that role
 const ROLE_OPTIONS = [
-  { value: 'owner', label: 'Owner' },
   { value: 'staff', label: 'Staff' },
   { value: 'operator', label: 'Operator' },
 ];
@@ -74,7 +74,8 @@ function UsersTab() {
     setError(null);
     try {
       if (editing) {
-        const body = { name: form.name.trim(), phone: cleaned, role: form.role };
+        const body = { name: form.name.trim(), phone: cleaned };
+        if (editing.role !== 'owner') body.role = form.role;
         if (form.pin.trim()) body.pin = form.pin.trim();
         await api('PATCH', `/users/${editing.id}`, body, REAL);
         toast('User updated');
@@ -136,13 +137,15 @@ function UsersTab() {
           <Button kind="plain" onClick={() => openEdit(row)}>
             Edit / PIN
           </Button>
-          <Button
-            kind={row.active ? 'danger' : 'plain'}
-            loading={togglingId === row.id}
-            onClick={() => toggleActive(row)}
-          >
-            {row.active ? 'Deactivate' : 'Activate'}
-          </Button>
+          {row.role === 'owner' ? null : (
+            <Button
+              kind={row.active ? 'danger' : 'plain'}
+              loading={togglingId === row.id}
+              onClick={() => toggleActive(row)}
+            >
+              {row.active ? 'Deactivate' : 'Activate'}
+            </Button>
+          )}
         </div>
       ),
     },
@@ -194,12 +197,14 @@ function UsersTab() {
             value={form.phone}
             onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
           />
-          <Select
-            label="Role"
-            options={ROLE_OPTIONS}
-            value={form.role}
-            onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
-          />
+          {editing?.role === 'owner' ? null : (
+            <Select
+              label="Role"
+              options={ROLE_OPTIONS}
+              value={form.role}
+              onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
+            />
+          )}
           <Input
             label={editing ? 'New PIN (optional)' : 'PIN'}
             type="password"

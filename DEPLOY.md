@@ -12,7 +12,7 @@ Render runs everything: one web service (the website and the API at one address)
    - `OWNER_PHONE`: your 10-digit number
    - `OWNER_PIN`: 6 digits that are hard to guess. Not `123456` or a part of your number. The server refuses easy ones.
 5. Press **Deploy Blueprint** and wait until the service `dharti` is **Live**. Its address is at the top of its page, for example `https://dharti-xxxx.onrender.com`.
-6. Open that address, log in with your number and PIN, and add your staff and operators in **Settings**.
+6. Open that address, log in with your number and PIN, and add your staff and operators in **Settings**, as many as you need. Each one logs in with their own number and PIN. There is only one owner.
 7. In the service, open **Environment** and delete `OWNER_PIN`. It is not needed any more.
 
 ### Check the visitor address once

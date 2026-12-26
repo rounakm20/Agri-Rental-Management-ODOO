@@ -11,6 +11,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS village text NOT NULL DEFAULT '';
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
 ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('owner', 'staff', 'operator', 'farmer'));
 
+-- There is only one owner. Everyone else is staff, an operator or a farmer.
+CREATE UNIQUE INDEX IF NOT EXISTS one_owner ON users (role) WHERE role = 'owner';
+
 -- Login sessions, in the shape connect-pg-simple needs
 CREATE TABLE IF NOT EXISTS session (
   sid    varchar PRIMARY KEY,

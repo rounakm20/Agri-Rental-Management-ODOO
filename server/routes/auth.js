@@ -10,6 +10,7 @@ import { farmerInput } from '../services/farmerInput.js';
 const loginInput = z.object({
   phone: z.string().trim().regex(/^\d{10}$/),
   pin: z.string().trim().regex(/^\d{4,6}$/),
+  role: z.enum(['farmer', 'staff', 'operator', 'owner']).optional(), // what the person picked
 });
 
 const signupInput = z.object({
@@ -69,12 +70,14 @@ export function authRoutes(pool) {
   });
 
   router.post('/login', checkLoginInput, limitWrongPinsByAddress, limitWrongPins, async (req, res) => {
-    const { phone, pin } = req.login;
+    const { phone, pin, role } = req.login;
     const { rows } = await pool.query('SELECT * FROM users WHERE phone = $1', [phone]);
     const user = rows[0];
     const pinIsRight = await bcrypt.compare(pin, user?.pin_hash ?? unknownUserHash);
     if (!user || !pinIsRight) return res.status(401).json({ error: 'Wrong phone number or PIN' });
     if (!user.active) return res.status(403).json({ error: 'This account is inactive' });
+    // Only a check of the choice. What a user may do always comes from the saved role.
+    if (role && role !== user.role) return res.status(409).json({ error: 'This number has a different role' });
 
     await startSession(req, user.id);
     res.json(publicUser(user));

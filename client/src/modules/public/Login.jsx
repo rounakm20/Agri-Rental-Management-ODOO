@@ -7,10 +7,23 @@ import { cleanPhone } from '../../lib/format.js';
 import { AccountPage, PinInput } from './AccountPage.jsx';
 import { useLang } from './useLang.js';
 
+const ROLES = ['farmer', 'staff', 'operator', 'owner'];
+const ROLE_KEY = 'dharti_login_role';
+
+// The same person mostly uses the same phone, so the last choice is kept
+function lastRole() {
+  try {
+    const saved = window.localStorage.getItem(ROLE_KEY);
+    return ROLES.includes(saved) ? saved : 'farmer';
+  } catch {
+    return 'farmer';
+  }
+}
+
 const DEMO = [
-  { role: 'ownerRole', phone: '9000000001', pin: '1111' },
-  { role: 'staffRole', phone: '9000000002', pin: '2222' },
-  { role: 'operatorRole', phone: '9000000003', pin: '3333' },
+  { role: 'owner', phone: '9000000001', pin: '1111' },
+  { role: 'staff', phone: '9000000002', pin: '2222' },
+  { role: 'operator', phone: '9000000003', pin: '3333' },
 ];
 
 export function Login() {
@@ -18,6 +31,7 @@ export function Login() {
   const { user, loading: checking, login } = useAuth();
   const add = useLocation().state?.add; // a booking to put in the farmer's account
 
+  const [role, setRole] = useState(lastRole);
   const [phone, setPhone] = useState('');
   const [pin, setPin] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -26,6 +40,16 @@ export function Login() {
 
   // Logged in, now or before: go straight to work
   if (!checking && user) return <Navigate to={homeForRole(user.role)} state={{ add }} replace />;
+
+  const chooseRole = (next) => {
+    setRole(next);
+    setError(null);
+    try {
+      window.localStorage.setItem(ROLE_KEY, next);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -39,15 +63,16 @@ export function Login() {
     setLoading(true);
     setError(null);
     try {
-      await login(cleaned, pin.trim());
+      await login(cleaned, pin.trim(), role);
     } catch (err) {
-      const known = { 401: t.errWrongLogin, 429: t.errTooMany };
+      const known = { 401: t.errWrongLogin, 409: t.errWrongRole, 429: t.errTooMany };
       setError(known[err?.status] || err?.message || t.errWrongLogin);
       setLoading(false);
     }
   };
 
   const fillDemo = (demo) => {
+    chooseRole(demo.role);
     setPhone(demo.phone);
     setPin(demo.pin);
     setFieldErrors({});
@@ -57,6 +82,22 @@ export function Login() {
   return (
     <AccountPage lang={lang} t={t} toggleLang={toggleLang} title={t.loginTitle} sub={t.loginSub}>
       <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium text-ink">{t.chooseRole}</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {ROLES.map((r) => (
+              <label
+                key={r}
+                className={`flex min-h-12 cursor-pointer items-center justify-center rounded-lg border px-2 text-base font-medium transition-colors duration-150 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand ${
+                  role === r ? 'border-brand bg-brand text-butter' : 'border-line bg-card text-ink hover:border-brand'
+                }`}
+              >
+                <input type="radio" name="role" value={r} checked={role === r} onChange={() => chooseRole(r)} className="sr-only" />
+                {t[`${r}Role`]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <Input
           label={t.phone}
           type="tel"
@@ -122,7 +163,7 @@ export function Login() {
                 onClick={() => fillDemo(demo)}
                 className="min-h-12 cursor-pointer rounded-lg border border-line bg-butter px-2 text-base font-medium text-brand transition-colors duration-150 hover:border-brand"
               >
-                {t[demo.role]}
+                {t[`${demo.role}Role`]}
               </button>
             ))}
           </div>

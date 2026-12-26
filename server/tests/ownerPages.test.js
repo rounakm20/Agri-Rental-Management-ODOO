@@ -160,6 +160,11 @@ test('a new PIN works at once and logs the person out', async () => {
   expect((await call('staff', 'GET', '/me')).status).toBe(401);
   expect((await login('9000000002', '2222')).status).toBe(401);
   expect((await login('9000000002', '7777')).status).toBe(200);
+  // Nobody else can become an owner, not even straight in the database
+  const second = { name: 'B', phone: '9000000008', pin: '1234' };
+  expect((await owner('POST', '/users', { ...second, role: 'owner' })).status).toBe(400);
+  expect((await owner('PATCH', `/users/${id('Sunita')}`, { role: 'owner' })).status).toBe(400);
+  await expect(pool.query("INSERT INTO users (name, phone, role, pin_hash) VALUES ('B', '9000000008', 'owner', 'x')")).rejects.toThrow('one_owner');
   // The owner stays an active owner
   expect((await owner('PATCH', `/users/${id('Rajesh')}`, { active: false })).status).toBe(400);
   expect((await owner('PATCH', `/users/${id('Rajesh')}`, { role: 'staff' })).status).toBe(400);
@@ -172,7 +177,7 @@ test('a new PIN works at once and logs the person out', async () => {
 test('farmers are not in the user list and cannot be made staff', async () => {
   const farmer = (await call(null, 'POST', '/signup', { name: 'Meena', phone: '9826099999', village: 'Hatod', pin: '4321' })).data;
   expect((await owner('GET', '/users')).data).toHaveLength(4);
-  expect((await owner('PATCH', `/users/${farmer.id}`, { role: 'owner' })).status).toBe(404);
+  expect((await owner('PATCH', `/users/${farmer.id}`, { role: 'staff' })).status).toBe(404);
   expect((await owner('POST', '/users', { name: 'A', phone: '9000000008', role: 'farmer', pin: '1234' })).status).toBe(400);
 });
 

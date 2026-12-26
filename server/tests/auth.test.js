@@ -76,6 +76,14 @@ test('wrong input, wrong PIN and unknown phone', async () => {
   expect([unknown.status, unknown.data]).toEqual([wrongPin.status, wrongPin.data]);
 });
 
+test('the picked role must match the saved one, and never changes it', async () => {
+  expect((await login({ ...STAFF, role: 'staff' })).data.role).toBe('staff');
+  const wrong = await login({ ...STAFF, role: 'owner' });
+  expect([wrong.status, wrong.cookie]).toEqual([409, undefined]);
+  expect((await login({ ...STAFF, pin: '9999', role: 'owner' })).status).toBe(401); // the role says nothing without the PIN
+  expect((await login({ ...STAFF, role: 'boss' })).status).toBe(400);
+});
+
 test('role check', async () => {
   expect((await call('GET', '/owner-only')).status).toBe(401);
   expect((await call('GET', '/owner-only', { cookie: (await login(OPERATOR)).cookie })).status).toBe(403);

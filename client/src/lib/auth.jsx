@@ -34,8 +34,8 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const login = useCallback(async (phone, pin) => {
-    const loggedIn = await api('POST', '/login', { phone, pin });
+  const login = useCallback(async (phone, pin, role) => {
+    const loggedIn = await api('POST', '/login', { phone, pin, role });
     setUser(loggedIn);
     return loggedIn;
   }, []);

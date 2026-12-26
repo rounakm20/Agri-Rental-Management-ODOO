@@ -66,7 +66,7 @@ export async function resetFarmerPin(pool, { phone, pin }) {
 
 export const changeUser = async (pool, { id, ownId, changes }) => {
   // So there is always an owner who can log in
-  if (id === ownId && (changes.active === false || (changes.role && changes.role !== 'owner'))) {
+  if (id === ownId && (changes.active === false || changes.role)) {
     throw new UserError(400, 'You cannot deactivate yourself or change your own role');
   }
   const hash = changes.pin ? await bcrypt.hash(changes.pin, 10) : null;
