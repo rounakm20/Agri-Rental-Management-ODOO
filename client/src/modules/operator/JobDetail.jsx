@@ -15,10 +15,13 @@ import {
   TextArea,
   useToast,
 } from '../../components/index.js';
-import { api } from '../../lib/api.js';
+import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { money, number, time, todayISO } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
+import { shrinkPhoto } from './shrinkPhoto.js';
 import { useOpLang } from './useOpLang.js';
+
+const REAL = { real: REAL_STAFF_BOOKINGS };
 
 function loadDraft(key, fallback) {
   try {
@@ -54,7 +57,7 @@ export function JobDetail() {
   const toast = useToast();
 
   const draftKey = `dharti_op_draft_${id}`;
-  const jobsApi = useApi(`/my-jobs?date=${encodeURIComponent(jobDate)}`);
+  const jobsApi = useApi(`/my-jobs?date=${encodeURIComponent(jobDate)}`, REAL);
 
   const job = useMemo(
     () => (jobsApi.data || []).find((j) => String(j.id) === String(id)) || null,
@@ -135,6 +138,12 @@ export function JobDetail() {
       await fn();
       lastActionRef.current = null;
     } catch (err) {
+      // The step was already saved, for example when the reply got lost. Show where the job is now.
+      if (err?.status === 409) {
+        toast(t.alreadySaved, 'warn');
+        await jobsApi.reload();
+        return;
+      }
       setPendingError(err?.message || 'Network error. Your values are saved on this phone.');
     } finally {
       setSubmitting(false);
@@ -148,7 +157,7 @@ export function JobDetail() {
       return;
     }
     runAction(async () => {
-      await api('POST', `/jobs/${job.id}/start`, { start_meter: startMeter });
+      await api('POST', `/jobs/${job.id}/start`, { start_meter: startMeter }, REAL);
       toast(t.jobStarted);
       await jobsApi.reload();
     });
@@ -185,9 +194,9 @@ export function JobDetail() {
       fd.append('stuck_hours', String(stuckHours));
       fd.append('stuck_reason', stuckReason);
       if (photoFile) {
-        fd.append('photo', photoFile);
+        fd.append('photo', await shrinkPhoto(photoFile));
       }
-      await api('POST', `/jobs/${job.id}/finish`, fd);
+      await api('POST', `/jobs/${job.id}/finish`, fd, REAL);
       toast(t.jobFinished);
       await jobsApi.reload();
     });
@@ -200,7 +209,7 @@ export function JobDetail() {
       return;
     }
     runAction(async () => {
-      await api('POST', `/jobs/${job.id}/confirm`, { agreed, note });
+      await api('POST', `/jobs/${job.id}/confirm`, { agreed, note }, REAL);
       clearDraft(draftKey);
       toast(agreed ? t.jobConfirmed : t.jobDisputed, agreed ? 'good' : 'warn');
       await jobsApi.reload();
@@ -268,6 +277,8 @@ export function JobDetail() {
     return Math.max(0, Number((totalHours - stuck).toFixed(2)));
   }, [totalHours, job]);
 
+  const farmerAgreed = job?.status === 'finished' && Boolean(job.job?.farmer_confirmed);
+
   return (
     <Page
       title={job ? `${job.farmer?.name} · ${job.booking_no}` : t.myJobsTitle}
@@ -299,7 +310,7 @@ export function JobDetail() {
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
-                <Status value={job.status} />
+                <Status value={job.status} label={t.statuses?.[job.status]} />
                 <p className="text-base text-muted">
                   {job.starts_at ? time(job.starts_at) : '—'} · {job.farmer?.village}
                 </p>
@@ -431,7 +442,7 @@ export function JobDetail() {
           ) : null}
 
           {/* Step 3: Farmer check */}
-          {job.status === 'finished' ? (
+          {job.status === 'finished' && !farmerAgreed ? (
             <Card title={t.stepCheckTitle}>
               <div className="space-y-5">
                 <p className="text-base text-muted">{t.farmerPrompt}</p>
@@ -520,15 +531,15 @@ export function JobDetail() {
           ) : null}
 
           {/* Completed / disputed summary */}
-          {job.status === 'billed' || job.status === 'disputed' ? (
+          {farmerAgreed || job.status === 'billed' || job.status === 'disputed' ? (
             <Card title={t.stepDoneTitle}>
               <div className="space-y-4">
                 <p
                   className={`text-base font-medium ${
-                    job.status === 'billed' ? 'text-good' : 'text-bad'
+                    job.status === 'disputed' ? 'text-bad' : 'text-good'
                   }`}
                 >
-                  {job.status === 'billed' ? t.billedMsg : t.disputedMsg}
+                  {farmerAgreed ? t.confirmedMsg : job.status === 'billed' ? t.billedMsg : t.disputedMsg}
                 </p>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="rounded-lg border border-line bg-page p-4">
@@ -555,12 +566,15 @@ export function JobDetail() {
                     {job.job.dispute_note}
                   </p>
                 ) : null}
+                {REAL_STAFF_BOOKINGS && job.job?.photo_url ? (
+                  <img src={job.job.photo_url} alt={t.photoAlt} className="w-full rounded-lg border border-line" />
+                ) : null}
               </div>
             </Card>
           ) : null}
 
-          {/* Extra field actions */}
-          <div className="grid gap-3 sm:grid-cols-2">
+          {/* Diesel and breakdowns are still demo only, so not shown with real jobs */}
+          <div className={REAL_STAFF_BOOKINGS ? 'hidden' : 'grid gap-3 sm:grid-cols-2'}>
             <Button kind="plain" onClick={() => setDieselOpen(true)}>
               <Fuel className="h-4 w-4" aria-hidden="true" />
               <span>{t.addDiesel}</span>

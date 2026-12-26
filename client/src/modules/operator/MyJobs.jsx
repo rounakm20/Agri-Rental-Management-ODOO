@@ -11,20 +11,24 @@ import {
   Status,
 } from '../../components/index.js';
 import { number, time, todayISO } from '../../lib/format.js';
+import { REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { useApi } from '../../lib/useApi.js';
 import { useOpLang } from './useOpLang.js';
 
-function actionLabel(status, t) {
+function actionLabel({ status, job }, t) {
   if (status === 'scheduled') return t.actionStart;
   if (status === 'in_progress') return t.actionFinish;
-  if (status === 'finished') return t.actionConfirm;
+  if (status === 'finished' && !job?.farmer_confirmed) return t.actionConfirm;
   return t.actionView;
 }
 
 export function MyJobs() {
   const { t, toggleLang } = useOpLang();
   const [selectedDate, setSelectedDate] = useState(todayISO());
-  const jobsApi = useApi(`/my-jobs?date=${encodeURIComponent(selectedDate)}`);
+  const jobsApi = useApi(`/my-jobs?date=${encodeURIComponent(selectedDate)}`, {
+    real: REAL_STAFF_BOOKINGS,
+    every: REAL_STAFF_BOOKINGS ? 15000 : 0, // a new job shows up on its own
+  });
 
   const jobs = jobsApi.data || [];
 
@@ -70,7 +74,7 @@ export function MyJobs() {
             const isPrimary =
               job.status === 'scheduled' ||
               job.status === 'in_progress' ||
-              job.status === 'finished';
+              (job.status === 'finished' && !job.job?.farmer_confirmed);
 
             return (
               <article
@@ -89,7 +93,7 @@ export function MyJobs() {
                       {job.farmer?.village} · {job.booking_no}
                     </p>
                   </div>
-                  <Status value={job.status} />
+                  <Status value={job.status} label={t.statuses?.[job.status]} />
                 </div>
 
                 <dl className="mt-4 grid gap-2 border-t border-line pt-4 text-base sm:grid-cols-2">
@@ -127,7 +131,7 @@ export function MyJobs() {
                         : 'border-line bg-card text-ink hover:bg-page'
                     }`}
                   >
-                    {actionLabel(job.status, t)}
+                    {actionLabel(job, t)}
                   </Link>
                 </div>
               </article>

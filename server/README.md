@@ -7,6 +7,8 @@ Built so far:
 - Farmer's booking without login: `GET /api/public/services`, `GET /api/public/land-units`, `POST /api/public/rent`, `GET /api/public/track/:token`
 - Bookings for owner and staff: `GET /api/bookings`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id` to confirm or cancel
 - Schedule for owner and staff: `GET /api/resources`, `GET /api/schedule?date=`, `GET /api/free-resources`, `POST /api/jobs`, `PUT /api/jobs/:booking_id`, `POST /api/schedule/block`
+- Operator's own jobs: `GET /api/my-jobs?date=`, `POST /api/jobs/:booking_id/start`, `/finish` (with a photo) and `/confirm`
+- Staff settle a complaint: `POST /api/jobs/:booking_id/resolve`
 
 ## Set up
 
@@ -34,7 +36,7 @@ In `client/.env` keep `VITE_USE_MOCK=true` and switch on the parts you want. All
 
 With both on, the staff Bookings page shows the saved bookings, and staff can confirm or cancel them. Confirming puts a booking at the end of the queue for its machine. The Schedule page then gives it the machines, an operator and a time.
 
-The operator's job page still shows demo jobs, so a job from the schedule does not appear there yet. Tickets, Tools, Bills, Repairs, Insights and Dashboard also show demo data.
+The operator then sees the job on My Jobs. Tickets, Tools, Bills, Repairs, Insights and Dashboard also show demo data.
 
 A booking also has `contact_name`, `village` and `note`, which are not in the API contract. They hold what the farmer typed on the form.
 
@@ -50,6 +52,15 @@ There is no OTP, so an account does not prove whose phone number it is. That is 
 - One made without login is added with its secret track link, and only if it has the same phone number. A booking number is not enough, because the numbers are easy to guess.
 
 There is no way to reset a forgotten PIN yet.
+
+## Operator's jobs
+
+An operator sees and changes only jobs where they are in the schedule. For any other job the answer is 404. `resources.user_id` says which login belongs to which operator, and `db:seed` fills it for the two demo operators.
+
+- `finish` works out the amount: hours without the stuck time, or acres, times the price. It also saves the real end time on the board, unless the next job already has that time.
+- When the farmer agrees, the booking stays `finished` and `job.farmer_confirmed` becomes true. The API contract says `billed` here, but there are no real bills yet. The Bills part should make the bill from these and then set `billed`. The same goes for `resolve`.
+- Photos are saved in `uploads/` (not in Git) under a random name, up to 5 MB. Only owner, staff and operators can open them. `UPLOAD_DIR` changes the folder.
+- Diesel and breakdowns are not built yet, so those two buttons are hidden when real data is on.
 
 ## No double booking
 

@@ -2,7 +2,7 @@ import { QUEUE_POSITION } from './queuePosition.js';
 
 // contact_name, village and note are what the farmer typed on the form. The saved
 // farmer can have another name or village, so staff need to see both.
-// ticket_id and job stay empty until tickets and the operator's page are built.
+// ticket_id stays empty until tickets are built.
 export const SELECT_BOOKING = `
   SELECT b.id, b.booking_no, b.source,
          json_build_object('id', f.id, 'name', f.name, 'phone', f.phone, 'village', f.village) AS farmer,
@@ -13,11 +13,18 @@ export const SELECT_BOOKING = `
          json_build_object('id', s.id, 'name', s.name, 'price', s.price, 'price_per', s.price_per) AS service,
          b.contact_name, b.village, b.note, b.crop, b.wanted_on, b.days, b.price, b.status,
          ${QUEUE_POSITION} AS queue_position,
-         NULL AS ticket_id, plan.starts_at, plan.ends_at, coalesce(plan.resources, '[]') AS resources, NULL AS job
+         NULL AS ticket_id, plan.starts_at, plan.ends_at, coalesce(plan.resources, '[]') AS resources,
+         CASE WHEN jd.booking_id IS NOT NULL THEN
+           json_build_object('start_meter', jd.start_meter, 'end_meter', jd.end_meter, 'acres', jd.acres,
+                             'stuck_hours', jd.stuck_hours, 'stuck_reason', jd.stuck_reason,
+                             'photo_url', '/uploads/' || jd.photo, 'amount', jd.amount,
+                             'farmer_confirmed', jd.farmer_confirmed, 'dispute_note', jd.dispute_note)
+         END AS job
   FROM bookings b
   JOIN farmers f ON f.id = b.farmer_id
   JOIN services s ON s.id = b.service_id
   LEFT JOIN fields fi ON fi.id = b.field_id
+  LEFT JOIN job_details jd ON jd.booking_id = b.id
   LEFT JOIN LATERAL (
     SELECT min(sc.starts_at) AS starts_at, max(sc.ends_at) AS ends_at,
            json_agg(json_build_object('id', r.id, 'name', r.name, 'type', r.type) ORDER BY r.id) AS resources

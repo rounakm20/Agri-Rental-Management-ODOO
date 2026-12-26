@@ -15,10 +15,23 @@ const serviceNeeds = {
   3: ['harvester', 'operator'],
 };
 
-// Run after seedServices
+// Which login belongs to which operator
+const operatorLogins = [
+  [501, '9000000003'],
+  [502, '9000000004'],
+];
+
+// Run after seedUsers and seedServices
 export async function seedResources(pool) {
   for (const row of resources) {
     await pool.query('INSERT INTO resources (id, name, type) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', row);
+  }
+  for (const login of operatorLogins) {
+    await pool.query(
+      `UPDATE resources r SET user_id = u.id FROM users u
+       WHERE r.id = $1 AND r.user_id IS NULL AND u.phone = $2 AND u.role = 'operator'`,
+      login
+    );
   }
   for (const [serviceId, types] of Object.entries(serviceNeeds)) {
     await pool.query(

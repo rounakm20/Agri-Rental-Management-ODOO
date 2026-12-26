@@ -301,8 +301,8 @@ export function Bookings() {
         end_meter: Number(dEndMeter || 0),
         stuck_hours: Number(dStuckHours || 0),
         note: dNote.trim(),
-      });
-      toast('Dispute settled and billed');
+      }, REAL);
+      toast(REAL_STAFF_BOOKINGS ? 'Dispute settled' : 'Dispute settled and billed');
       detailApi.reload();
       bookingsApi.reload();
     } catch (err) {
@@ -671,6 +671,54 @@ export function Bookings() {
               </dl>
             </div>
 
+            {selectedBooking.job && selectedBooking.status !== 'disputed' ? (
+              <div className="space-y-3 rounded-lg border border-line bg-card p-4">
+                <h4 className="text-sm font-semibold text-ink">Work done</h4>
+                <dl className="grid grid-cols-2 gap-3 text-sm tabular-nums">
+                  <div>
+                    <dt className="text-xs text-muted">Meter</dt>
+                    <dd className="text-ink">
+                      {selectedBooking.job.start_meter} → {selectedBooking.job.end_meter ?? 'running'}
+                    </dd>
+                  </div>
+                  {selectedBooking.status !== 'in_progress' ? (
+                    <>
+                      <div>
+                        <dt className="text-xs text-muted">Acres</dt>
+                        <dd className="text-ink">{number(selectedBooking.job.acres, 2)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted">Stuck</dt>
+                        <dd className="text-ink">
+                          {selectedBooking.job.stuck_hours || 0} hr
+                          {selectedBooking.job.stuck_reason ? ` (${selectedBooking.job.stuck_reason})` : ''}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-muted">Amount</dt>
+                        <dd className="font-semibold text-ink">{money(selectedBooking.job.amount)}</dd>
+                      </div>
+                    </>
+                  ) : null}
+                  {selectedBooking.status === 'finished' && REAL_STAFF_BOOKINGS ? (
+                    <div className="col-span-2">
+                      <dt className="text-xs text-muted">Farmer</dt>
+                      <dd className="text-ink">
+                        {selectedBooking.job.farmer_confirmed ? 'Agreed with the work' : 'Not checked yet'}
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+                {REAL_STAFF_BOOKINGS && selectedBooking.job.photo_url ? (
+                  <img
+                    src={selectedBooking.job.photo_url}
+                    alt="Photo from the operator"
+                    className="w-full rounded-lg border border-line"
+                  />
+                ) : null}
+              </div>
+            ) : null}
+
             {/* Actions */}
             <div className="flex flex-wrap gap-2">
               {selectedBooking.status === 'requested' ? (
@@ -783,7 +831,7 @@ export function Bookings() {
                     onChange={(e) => setDNote(e.target.value)}
                   />
                   <Button kind="main" type="submit" loading={actionLoading} className="w-full">
-                    Settle & bill
+                    {REAL_STAFF_BOOKINGS ? 'Settle' : 'Settle & bill'}
                   </Button>
                 </form>
               </div>

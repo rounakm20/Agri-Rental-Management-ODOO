@@ -1,10 +1,13 @@
 import express from 'express';
+import { allow } from './middleware/allow.js';
 import { loadUser, sessions } from './middleware/auth.js';
 import { authRoutes } from './routes/auth.js';
 import { bookingRoutes } from './routes/bookings.js';
+import { jobRoutes } from './routes/jobs.js';
 import { myBookingRoutes } from './routes/myBookings.js';
 import { publicRoutes } from './routes/public.js';
 import { scheduleRoutes } from './routes/schedule.js';
+import { photoFolder } from './services/photos.js';
 import { UserError } from './services/userError.js';
 
 export function createApp(pool, extraRoutes) {
@@ -17,7 +20,14 @@ export function createApp(pool, extraRoutes) {
   app.use('/api/my/bookings', myBookingRoutes(pool));
   app.use('/api/bookings', bookingRoutes(pool));
   app.use('/api', scheduleRoutes(pool));
+  app.use('/api', jobRoutes(pool));
   if (extraRoutes) app.use('/api', extraRoutes);
+
+  // Job photos are for the team, not for farmers or visitors
+  app.use('/uploads', allow('owner', 'staff', 'operator'), express.static(photoFolder(), {
+    index: false,
+    setHeaders: (res) => res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' }),
+  }));
 
   app.use((req, res) => res.status(404).json({ error: 'Not found' }));
   app.use((err, req, res, _next) => {

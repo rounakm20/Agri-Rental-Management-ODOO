@@ -85,6 +85,10 @@ CREATE TABLE IF NOT EXISTS resources (
     ('tractor', 'rotavator', 'seed_drill', 'harvester', 'straw_reaper', 'operator'))
 );
 
+-- user_id is the login of an operator. current_meter is the engine meter of a machine.
+ALTER TABLE resources ADD COLUMN IF NOT EXISTS user_id int UNIQUE REFERENCES users;
+ALTER TABLE resources ADD COLUMN IF NOT EXISTS current_meter numeric CHECK (current_meter >= 0);
+
 -- What a service needs, one of each. Small tools need nothing here.
 CREATE TABLE IF NOT EXISTS service_needs (
   service_id    int NOT NULL REFERENCES services,
@@ -107,3 +111,18 @@ CREATE TABLE IF NOT EXISTS schedule (
     EXCLUDE USING gist (resource_id WITH =, tstzrange(starts_at, ends_at) WITH &&)
 );
 CREATE INDEX IF NOT EXISTS schedule_booking_idx ON schedule (booking_id);
+
+-- What the operator wrote down. A row is made when the job starts.
+CREATE TABLE IF NOT EXISTS job_details (
+  booking_id       int PRIMARY KEY REFERENCES bookings,
+  start_meter      numeric NOT NULL CHECK (start_meter >= 0),
+  end_meter        numeric CHECK (end_meter >= start_meter),
+  acres            numeric CHECK (acres > 0),
+  stuck_hours      numeric NOT NULL DEFAULT 0 CHECK (stuck_hours >= 0),
+  stuck_reason     text NOT NULL DEFAULT '',
+  photo            text,                      -- file name in uploads/
+  amount           numeric CHECK (amount >= 0),
+  farmer_confirmed boolean NOT NULL DEFAULT false,
+  dispute_note     text NOT NULL DEFAULT '',
+  resolve_note     text NOT NULL DEFAULT ''
+);

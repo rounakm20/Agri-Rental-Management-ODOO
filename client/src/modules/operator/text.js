@@ -15,6 +15,13 @@ export const OP_TEXT = {
     dayUnit: 'दिन',
     hourUnit: 'घंटा',
     status: 'स्थिति',
+    statuses: {
+      scheduled: 'समय तय',
+      in_progress: 'काम चालू',
+      finished: 'काम पूरा',
+      billed: 'बिल बना',
+      disputed: 'जांच चालू',
+    },
     actionStart: 'काम शुरू करें',
     actionFinish: 'काम पूरा करें',
     actionConfirm: 'किसान से जांच',
@@ -37,6 +44,8 @@ export const OP_TEXT = {
     stuckReasonHint: 'अगर घंटे 0 से ज्यादा हैं तो कारण लिखना जरूरी है।',
     photoLabel: 'खेत या मीटर की फोटो',
     photoHint: 'कैमरे से फोटो लें या गैलरी से चुनें।',
+    photoAlt: 'काम की फोटो',
+    alreadySaved: 'यह पहले ही दर्ज हो चुका है।',
     photoSelected: 'फोटो चुनी गई',
     finishBtn: 'काम पूरा दर्ज करें',
 
@@ -53,6 +62,7 @@ export const OP_TEXT = {
     cancelBtn: 'रद्द करें',
 
     billedMsg: 'किसान ने काम सही माना। बिल बन गया है।',
+    confirmedMsg: 'किसान ने काम सही माना। बिल ऑफिस बनाएगा।',
     disputedMsg: 'विवाद दर्ज हो गया है। ऑफिस टीम इसे देखेगी।',
 
     addDiesel: 'डीजल जोड़ें',
@@ -124,6 +134,8 @@ export const OP_TEXT = {
     stuckReasonHint: 'Required if stuck hours are more than 0.',
     photoLabel: 'Field or meter photo',
     photoHint: 'Take a photo with the camera or choose an image.',
+    photoAlt: 'Photo of the work',
+    alreadySaved: 'This was already saved.',
     photoSelected: 'Photo selected',
     finishBtn: 'Save finished job',
 
@@ -140,6 +152,7 @@ export const OP_TEXT = {
     cancelBtn: 'Cancel',
 
     billedMsg: 'Farmer confirmed the job. Ready for billing.',
+    confirmedMsg: 'Farmer confirmed the job. The office will make the bill.',
     disputedMsg: 'Dispute recorded. The office team will review it.',
 
     addDiesel: 'Add diesel',
