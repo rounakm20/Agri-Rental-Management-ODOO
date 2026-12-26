@@ -1,5 +1,5 @@
-import { randomBytes } from 'node:crypto';
 import { addDays, todayInIndia } from './days.js';
+import { isName } from './farmerInput.js';
 import { publicLink, sendReply } from './messages.js';
 import { dayHi, rupees, serviceHi, unitHi } from './messageTemplates.js';
 import { saveRentRequest } from './saveRentRequest.js';
@@ -76,7 +76,7 @@ const STEPS = {
   },
   name: {
     question: () => ({ text: 'आपका पूरा नाम लिखें।' }),
-    answer: (db, data, { text }) => (/\p{L}{2,}/u.test(text) && text.length <= 100 ? { name: text } : null),
+    answer: (db, data, { text }) => (isName(text) ? { name: text } : null),
   },
   village: {
     question: () => ({ text: 'आपके गांव का नाम लिखें।' }),
@@ -205,12 +205,14 @@ export async function askStaff(db, { phone, name, note }) {
 }
 
 async function saveBooking(db, phone, data) {
-  const booking = await saveRentRequest(db, {
+  const tool = isTool(data);
+  const [booking] = await saveRentRequest(db, {
     source: 'whatsapp', name: data.name, phone, village: data.village, crop: '', note: '',
-    service_id: data.service.id, service_name: data.service.name, price: data.service.price,
-    wanted_on: data.wanted_on, days: isTool(data) ? data.days : null,
-    field_id: data.field?.id ?? null, ...(data.land ?? { acres: null }),
-    user_id: null, track_token: randomBytes(16).toString('base64url'),
+    wanted_on: data.wanted_on, field_id: data.field?.id ?? null, land: data.land ?? null, user_id: null,
+    items: [{
+      service_id: data.service.id, label: data.service.name, price: data.service.price,
+      uses_land: !tool, days: tool ? data.days : null,
+    }],
   });
   await sendReply(
     db, phone,

@@ -28,7 +28,7 @@ export function sessions(pool) {
 export const loadUser = (pool) => async (req, res, next) => {
   if (!req.session.userId) return next();
   const { rows } = await pool.query(
-    'SELECT id, name, phone, village, role, active FROM users WHERE id = $1 AND active',
+    'SELECT id, name, phone, village, role, active, must_change_pin FROM users WHERE id = $1 AND active',
     [req.session.userId]
   );
   req.user = rows[0];

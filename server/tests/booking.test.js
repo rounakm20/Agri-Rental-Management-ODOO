@@ -50,7 +50,7 @@ const countRows = async (table) => (await pool.query(`SELECT count(*)::int AS n 
 
 test('services and land units have numbers, not text', async () => {
   expect((await call('/services')).data[0]).toEqual({
-    id: 1, name: 'Tractor with Rotavator', price: 1000, price_per: 'hour',
+    id: 1, name: 'Tractor with Rotavator', price: 1000, price_per: 'hour', hour_price: null,
   });
   expect((await call('/land-units')).data[0]).toEqual({ district: 'Indore', unit: 'bigha', acres_per_unit: 0.62 });
 });
@@ -58,13 +58,13 @@ test('services and land units have numbers, not text', async () => {
 test('a field booking is saved and can be tracked', async () => {
   const booked = await rent();
   expect(booked.status).toBe(201);
-  expect(Object.keys(booked.data).sort()).toEqual(['booking_no', 'track_token']);
+  expect(Object.keys(booked.data).sort()).toEqual(['booking_no', 'bookings', 'track_token']);
   expect(booked.data.booking_no).toMatch(/^DR-\d+$/);
 
   expect(await call(`/track/${booked.data.track_token}`)).toEqual({
     status: 200,
     data: {
-      booking_no: booked.data.booking_no, service: 'Seed Drill', village: 'Sanwer', acres: 3.1, days: null,
+      booking_no: booked.data.booking_no, service: 'Seed Drill', village: 'Sanwer', acres: 3.1, days: null, hours: null, tool_name: null,
       wanted_on: today, status: 'requested', queue_position: null, starts_at: null, operator_name: null,
     },
   });
@@ -84,7 +84,7 @@ test('the same phone in any form stays one farmer, and nothing about them leaks'
   const again = await rent({ phone: '098260 12345', name: 'Someone Else', village: 'Hatod' });
   await rent({ phone: '+91 98260 12345' });
   expect(again.status).toBe(201);
-  expect(Object.keys(again.data).sort()).toEqual(['booking_no', 'track_token']);
+  expect(Object.keys(again.data).sort()).toEqual(['booking_no', 'bookings', 'track_token']);
   expect((await call(`/track/${again.data.track_token}`)).data.village).toBe('Hatod');
 
   const { rows } = await pool.query('SELECT name, phone, village FROM farmers');

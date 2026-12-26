@@ -4,6 +4,7 @@ import { findBooking, SELECT_BOOKING } from '../db/selectBooking.js';
 import { transaction } from '../db/transaction.js';
 import { allow } from '../middleware/allow.js';
 import { todayInIndia } from '../services/days.js';
+import { withDues } from '../services/dues.js';
 import { tellFarmer } from '../services/messages.js';
 import { createPhoneBooking } from '../services/phoneBooking.js';
 import { readId, readInput } from '../services/readInput.js';
@@ -27,6 +28,7 @@ const changeInput = z.object({ status: z.enum(Object.keys(CHANGE_FROM)) });
 
 const id = (error) => z.int32({ error }).positive({ error });
 const daysError = 'Enter between 1 and 365 days';
+const hoursError = 'Enter between 1 and 24 hours';
 const phoneBookingInput = z.object({
   farmer_id: id('Select a farmer'),
   field_id: id('Select a saved field').nullish(),
@@ -35,6 +37,8 @@ const phoneBookingInput = z.object({
     .refine((day) => day >= todayInIndia(), { error: 'Choose today or a later date' }),
   crop: z.string().trim().max(100, { error: 'This text is too long' }).default(''),
   days: z.int({ error: daysError }).min(1, { error: daysError }).max(365, { error: daysError }).nullish(),
+  hours: z.int({ error: hoursError }).min(1, { error: hoursError }).max(24, { error: hoursError }).nullish(),
+  tool_name: z.string().trim().max(100).nullish(),
   ticket_id: id('Ticket not found').nullish(),
 });
 
@@ -60,7 +64,7 @@ export function bookingRoutes(pool) {
        ORDER BY ${order}`,
       [status, service_id]
     );
-    res.json(rows);
+    res.json(await withDues(pool, rows));
   });
 
   router.post('/', async (req, res) => {
@@ -90,7 +94,18 @@ export function bookingRoutes(pool) {
     const id = idInput.safeParse(req.params.id);
     const booking = id.success && (await findBooking(pool, id.data));
     if (!booking) return notFound(res);
-    res.json(booking);
+    const [withDue] = await withDues(pool, [booking]);
+    // The link of the booking bill, and what else the farmer asked for in the same request
+    const { rows } = await pool.query(
+      `SELECT b.track_token,
+              (SELECT coalesce(json_agg(json_build_object('id', o.id, 'booking_no', o.booking_no, 'status', o.status,
+                                                          'name', coalesce(o.tool_name, s.name)) ORDER BY o.id), '[]')
+               FROM bookings o JOIN services s ON s.id = o.service_id
+               WHERE o.ticket_id = b.ticket_id AND o.farmer_id = b.farmer_id AND o.id <> b.id) AS same_request
+       FROM bookings b WHERE b.id = $1`,
+      [id.data]
+    );
+    res.json({ ...withDue, ...rows[0] });
   });
 
   router.patch('/:id', async (req, res) => {

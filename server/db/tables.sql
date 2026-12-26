@@ -302,3 +302,54 @@ CREATE TABLE IF NOT EXISTS queue_moves (
   user_id    int REFERENCES users,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- The full address, on the booking as typed and on the saved farmer
+ALTER TABLE farmers
+  ADD COLUMN IF NOT EXISTS address_line text NOT NULL DEFAULT '', -- house, street or landmark
+  ADD COLUMN IF NOT EXISTS tehsil       text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS district     text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS pincode      text NOT NULL DEFAULT '';
+ALTER TABLE bookings
+  ADD COLUMN IF NOT EXISTS address_line text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS tehsil       text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS district     text NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS pincode      text NOT NULL DEFAULT '';
+
+-- Small tools can also be rented for a few hours. The first hourly price is an example,
+-- set only once, so a price the owner changed is never changed back.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = current_schema() AND table_name = 'services' AND column_name = 'hour_price') THEN
+    ALTER TABLE services ADD COLUMN hour_price numeric CHECK (hour_price > 0);
+    UPDATE services SET hour_price = 60 WHERE price_per = 'day';
+  END IF;
+END $$;
+
+-- hours: how long a small tool is wanted, or about how long a machine paid by the hour is.
+-- hour_price is copied like price, and only filled for a small tool wanted for hours.
+ALTER TABLE bookings
+  ADD COLUMN IF NOT EXISTS hours      int CHECK (hours > 0),
+  ADD COLUMN IF NOT EXISTS hour_price numeric CHECK (hour_price > 0),
+  ADD COLUMN IF NOT EXISTS tool_name  text;
+CREATE INDEX IF NOT EXISTS bookings_ticket_idx ON bookings (ticket_id);
+
+-- A tool given for hours comes back on the same day, so due_on can be the day it was taken
+ALTER TABLE tool_rentals
+  ADD COLUMN IF NOT EXISTS hours      int CHECK (hours > 0),
+  ADD COLUMN IF NOT EXISTS hour_price numeric CHECK (hour_price > 0),
+  ADD COLUMN IF NOT EXISTS due_at     timestamptz;
+ALTER TABLE tool_rentals DROP CONSTRAINT IF EXISTS tool_rentals_check;
+ALTER TABLE tool_rentals DROP CONSTRAINT IF EXISTS tool_rentals_due_check;
+ALTER TABLE tool_rentals ADD CONSTRAINT tool_rentals_due_check
+  CHECK (CASE WHEN hours IS NULL THEN due_on > taken_on ELSE due_on >= taken_on AND due_at IS NOT NULL AND hour_price IS NOT NULL END);
+
+-- The owner can add new kinds of machines, so the type is no longer a fixed list
+ALTER TABLE resources DROP CONSTRAINT IF EXISTS resources_type_check;
+
+-- True while someone still has the starting PIN that all new staff and operators get
+ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_pin boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS app_settings (
+  name  text PRIMARY KEY,
+  value text NOT NULL
+);

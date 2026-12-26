@@ -3,9 +3,11 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
-import { allow } from '../middleware/allow.js';
+import { loggedIn } from '../middleware/allow.js';
 import { COOKIE_NAME, cookieOptions } from '../middleware/auth.js';
 import { farmerInput } from '../services/farmerInput.js';
+import { changeOwnPin } from '../services/pins.js';
+import { readInput } from '../services/readInput.js';
 
 const loginInput = z.object({
   phone: z.string().trim().regex(/^\d{10}$/),
@@ -19,9 +21,13 @@ const signupInput = z.object({
     .regex(/^\d{4,6}$/, { error: 'Choose a 4 to 6 digit PIN' }),
 });
 
-// Only farmers have a village
-const publicUser = ({ id, name, phone, role, active, village }) => ({
-  id, name, phone, role, active, ...(role === 'farmer' && { village }),
+const pinError = 'PIN must be 4 to 6 digits';
+const pin = z.string({ error: pinError }).trim().regex(/^\d{4,6}$/, { error: pinError });
+const changePinInput = z.object({ current_pin: pin, new_pin: pin });
+
+// Only farmers have a village. must_change_pin is there only while someone has the starting PIN.
+const publicUser = ({ id, name, phone, role, active, village, must_change_pin }) => ({
+  id, name, phone, role, active, ...(role === 'farmer' && { village }), ...(must_change_pin && { must_change_pin }),
 });
 
 // A new session id on every login, so an old one cannot be reused
@@ -105,7 +111,21 @@ export function authRoutes(pool) {
     res.status(201).json(publicUser(rows[0]));
   });
 
-  router.get('/me', allow(), (req, res) => res.json(publicUser(req.user)));
+  router.get('/me', loggedIn, (req, res) => res.json(publicUser(req.user)));
+
+  const limitPinChanges = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => String(req.user.id),
+    message: { error: 'Too many wrong tries. Please try again after 15 minutes.' },
+  });
+
+  router.post('/change-pin', loggedIn, limitPinChanges, async (req, res) => {
+    const { current_pin, new_pin } = readInput(changePinInput, req.body);
+    await changeOwnPin(pool, { user: req.user, sessionId: req.sessionID, currentPin: current_pin, newPin: new_pin });
+    res.json(publicUser({ ...req.user, must_change_pin: false }));
+  });
 
   router.post('/logout', async (req, res) => {
     await promisify(req.session.destroy).call(req.session);

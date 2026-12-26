@@ -1,9 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { addressOf } from '../db/address.js';
 import { transaction } from '../db/transaction.js';
 import { allow } from '../middleware/allow.js';
 import { todayInIndia } from '../services/days.js';
-import { farmerInput, requiredText } from '../services/farmerInput.js';
+import { farmerInput, partAddressInput, requiredText } from '../services/farmerInput.js';
 import { readId, readInput } from '../services/readInput.js';
 import { addNote, createTicket, nextFollowUp } from '../services/tickets.js';
 import { UserError } from '../services/userError.js';
@@ -44,7 +45,7 @@ const noteInput = z.object({
 
 // The website makes a new field for every request, so the same one is shown only once
 const SELECT_FARMER = `
-  SELECT f.id, f.name, f.phone, f.village,
+  SELECT f.id, f.name, f.phone, f.village, ${addressOf('f')} AS address,
          (SELECT coalesce(json_agg(json_build_object('id', x.id, 'name', x.name, 'district', x.district,
                                                      'unit', x.unit, 'amount', x.amount, 'acres', x.acres)
                                    ORDER BY x.id DESC), '[]')
@@ -87,12 +88,25 @@ export function crmRoutes(pool) {
 
   // A known phone keeps its farmer as it is
   router.post('/farmers', staff, async (req, res) => {
-    const { name, phone, village } = readInput(z.object(farmerInput), req.body);
+    const farmer = readInput(z.object({ ...farmerInput, ...partAddressInput }), req.body);
     await pool.query(
-      'INSERT INTO farmers (name, phone, village) VALUES ($1, $2, $3) ON CONFLICT (phone) DO NOTHING',
-      [name, phone, village]
+      `INSERT INTO farmers (name, phone, village, address_line, tehsil, district, pincode)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (phone) DO NOTHING`,
+      [farmer.name, farmer.phone, farmer.village, farmer.address_line, farmer.tehsil, farmer.district, farmer.pincode]
     );
-    res.status(201).json(await findFarmer('f.phone', phone));
+    res.status(201).json(await findFarmer('f.phone', farmer.phone));
+  });
+
+  // Staff correct the address while the farmer is on the phone. Older bookings keep theirs.
+  router.patch('/farmers/:id', staff, async (req, res) => {
+    const id = readId(req.params.id, 'Farmer not found');
+    const input = readInput(z.object({ village: farmerInput.village, ...partAddressInput }), req.body);
+    const { rowCount } = await pool.query(
+      'UPDATE farmers SET village = $2, address_line = $3, tehsil = $4, district = $5, pincode = $6 WHERE id = $1',
+      [id, input.village, input.address_line, input.tehsil, input.district, input.pincode]
+    );
+    if (rowCount === 0) throw new UserError(404, 'Farmer not found');
+    res.json(await findFarmer('f.id', id));
   });
 
   router.post('/farmers/reset-pin', staff, async (req, res) => {

@@ -66,7 +66,8 @@ test("staff see the farmer's booking in the agreed shape", async () => {
   const { id, booking_no } = await book();
   const expected = {
     id, booking_no, source: 'website',
-    farmer: { id: expect.any(Number), name: 'Harish Sharma', phone: '9826012345', village: 'Sanwer' },
+    farmer: { id: expect.any(Number), name: 'Harish Sharma', phone: '9826012345', village: 'Sanwer', pending_amount: 0 },
+    address: { address_line: '', tehsil: '', district: '', pincode: '' }, hours: null, hour_price: null, tool_name: null,
     field: { id: expect.any(Number), name: 'Sanwer', district: 'Indore', unit: 'bigha', amount: 5, acres: 3.1 },
     service: { id: 2, name: 'Seed Drill', price: 900, price_per: 'acre' },
     contact_name: 'Harish Sharma', village: 'Sanwer', note: 'Near the canal',
@@ -74,7 +75,7 @@ test("staff see the farmer's booking in the agreed shape", async () => {
     ticket_id: expect.any(Number), starts_at: null, ends_at: null, resources: [], job: null,
   };
   expect((await call('staff', 'GET', '/bookings')).data).toEqual([expected]);
-  expect((await call('owner', 'GET', `/bookings/${id}`)).data).toEqual(expected);
+  expect((await call('owner', 'GET', `/bookings/${id}`)).data).toEqual({ ...expected, track_token: expect.any(String), same_request: [] });
 });
 
 test('a tool booking has no field, and filters work', async () => {

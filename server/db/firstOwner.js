@@ -1,8 +1,6 @@
 import bcrypt from 'bcryptjs';
+import { easyPin } from '../services/pins.js';
 import { demoUsers } from './seedUsers.js';
-
-const easyPin = (pin, phone) =>
-  /^(\d)\1+$/.test(pin) || '01234567890'.includes(pin) || '09876543210'.includes(pin) || phone.includes(pin);
 
 // The first owner comes from the host's settings, because signup makes only farmers.
 // Once there is an owner, these settings do nothing.

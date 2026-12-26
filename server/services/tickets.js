@@ -16,7 +16,12 @@ export async function createTicket(db, { phone, name, farmerId, reason, source, 
 }
 
 // Used when a booking settles the ticket. A ticket that is already closed stays as it is.
+// With several bookings in one request it closes after the last one. The lock makes two
+// staff members who settle two of them at the same moment wait for each other.
 export async function closeTicket(db, ticketId, note) {
+  await db.query('SELECT 1 FROM tickets WHERE id = $1 FOR UPDATE', [ticketId]);
+  const waiting = await db.query("SELECT 1 FROM bookings WHERE ticket_id = $1 AND status = 'requested' LIMIT 1", [ticketId]);
+  if (waiting.rowCount > 0) return addNote(db, ticketId, note);
   const { rowCount } = await db.query(
     "UPDATE tickets SET status = 'closed', follow_up_on = NULL WHERE id = $1 AND status = 'open'",
     [ticketId]

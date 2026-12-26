@@ -58,10 +58,11 @@ test('1 day, 3 days late and ₹400 damage: ₹1,200 on the bill and ₹600 back
   const given = await give();
   expect(given.status).toBe(201);
   expect(given.data).toEqual({
-    id: 1, name: 'Battery Sprayer 16L #1', kind: 'Sprayer', status: 'out',
+    id: 1, code: 'T-01', name: 'Battery Sprayer 16L #1', kind: 'Sprayer', status: 'out',
     rental: {
       id: expect.any(Number), farmer: { id: farmer.id, name: 'Harish Sharma', phone: '9826012345' },
       taken_on: today, due_on: addDays(today, 1), late_days: 0, condition_out: 'Good',
+      hours: null, due_at: null, is_late: false,
     },
   });
   await pool.query('UPDATE tool_rentals SET taken_on = taken_on - 4, due_on = due_on - 4');
@@ -69,7 +70,7 @@ test('1 day, 3 days late and ₹400 damage: ₹1,200 on the bill and ₹600 back
 
   const { id } = given.data.rental;
   expect((await giveBack(id, { condition_in: 'Scratched', damage_amount: 400 })).data).toEqual({
-    rent: 300, late_days: 3, late_fee: 900, damage: 400, deposit_back: 600, bill_amount: 1200,
+    rent: 300, late_days: 3, late_hours: 0, late_fee: 900, damage: 400, deposit_back: 600, bill_amount: 1200,
   });
   expect((await giveBack(id)).status).toBe(409);
   const [bill] = (await staff('GET', '/bills')).data;

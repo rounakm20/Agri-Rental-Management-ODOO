@@ -1,3 +1,4 @@
+import { addressOf } from './address.js';
 import { QUEUE_POSITION } from './queuePosition.js';
 
 // contact_name, village and note are what the farmer typed on the form. The saved
@@ -10,7 +11,8 @@ export const SELECT_BOOKING = `
                              'unit', fi.unit, 'amount', fi.amount, 'acres', fi.acres)
          END AS field,
          json_build_object('id', s.id, 'name', s.name, 'price', s.price, 'price_per', s.price_per) AS service,
-         b.contact_name, b.village, b.note, b.crop, b.wanted_on, b.days, b.price, b.status,
+         b.contact_name, b.village, ${addressOf('b')} AS address, b.note, b.crop, b.wanted_on,
+         b.days, b.hours, b.hour_price, b.tool_name, b.price, b.status,
          ${QUEUE_POSITION} AS queue_position,
          b.ticket_id, plan.starts_at, plan.ends_at, coalesce(plan.resources, '[]') AS resources,
          CASE WHEN jd.booking_id IS NOT NULL THEN

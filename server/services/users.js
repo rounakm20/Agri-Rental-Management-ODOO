@@ -1,10 +1,17 @@
 import bcrypt from 'bcryptjs';
 import { transaction } from '../db/transaction.js';
+import { startPinHash } from './pins.js';
 import { UserError } from './userError.js';
 
 const DUPLICATE = '23505'; // PostgreSQL's code when a UNIQUE rule stops a row
 
-const COLUMNS = 'id, name, phone, role, active';
+const COLUMNS = 'id, name, phone, role, active, must_change_pin';
+
+async function needStartPin(db) {
+  const hash = await startPinHash(db);
+  if (!hash) throw new UserError(400, 'Set the starting PIN first');
+  return hash;
+}
 
 // Farmers make their own accounts, so they are not in this list
 export const listTeam = async (pool) =>
@@ -43,14 +50,13 @@ const saveUser = (pool, work) =>
     throw err;
   });
 
-export const addUser = async (pool, { name, phone, role, pin, active }) => {
-  const hash = await bcrypt.hash(pin, 10);
-  return saveUser(pool, async (db) =>
+// Everyone starts with the same PIN and has to choose an own one at the first login
+export const addUser = (pool, { name, phone, role, active }) =>
+  saveUser(pool, async (db) =>
     (await db.query(
-      `INSERT INTO users (name, phone, role, pin_hash, active) VALUES ($1, $2, $3, $4, $5) RETURNING ${COLUMNS}`,
-      [name, phone, role, hash, active]
+      `INSERT INTO users (name, phone, role, pin_hash, active, must_change_pin) VALUES ($1, $2, $3, $4, $5, true) RETURNING ${COLUMNS}`,
+      [name, phone, role, await needStartPin(db), active]
     )).rows[0]);
-};
 
 // A farmer who forgot the PIN calls the office. Only farmer accounts can be changed here.
 export async function resetFarmerPin(pool, { phone, pin }) {
@@ -69,17 +75,19 @@ export const changeUser = async (pool, { id, ownId, changes }) => {
   if (id === ownId && (changes.active === false || changes.role)) {
     throw new UserError(400, 'You cannot deactivate yourself or change your own role');
   }
-  const hash = changes.pin ? await bcrypt.hash(changes.pin, 10) : null;
+  if (id === ownId && changes.reset_pin) throw new UserError(400, 'Change your own PIN on the Change PIN page');
   return saveUser(pool, async (db) => {
+    const hash = changes.reset_pin ? await needStartPin(db) : null;
     const { rows } = await db.query(
       `UPDATE users SET name = coalesce($2, name), phone = coalesce($3, phone), role = coalesce($4, role),
-              active = coalesce($5, active), pin_hash = coalesce($6, pin_hash)
+              active = coalesce($5, active), pin_hash = coalesce($6, pin_hash),
+              must_change_pin = must_change_pin OR $6 IS NOT NULL
        WHERE id = $1 AND role <> 'farmer' RETURNING ${COLUMNS}`,
       [id, changes.name ?? null, changes.phone ?? null, changes.role ?? null, changes.active ?? null, hash]
     );
     if (!rows[0]) throw new UserError(404, 'User not found');
-    // Whoever knew the old PIN is logged out. The owner stays logged in here.
-    if (hash && id !== ownId) await db.query("DELETE FROM session WHERE sess->>'userId' = $1", [String(id)]);
+    // Whoever knew the old PIN is logged out
+    if (hash) await db.query("DELETE FROM session WHERE sess->>'userId' = $1", [String(id)]);
     return rows[0];
   });
 };

@@ -1,9 +1,9 @@
 // The same ids, prices and land units as in the frontend demo data
 const services = [
-  [1, 'Tractor with Rotavator', 1000, 'hour'],
-  [2, 'Seed Drill', 900, 'acre'],
-  [3, 'Combine Harvester', 2000, 'acre'],
-  [4, 'Small Tools', 300, 'day'],
+  [1, 'Tractor with Rotavator', 1000, 'hour', null],
+  [2, 'Seed Drill', 900, 'acre', null],
+  [3, 'Combine Harvester', 2000, 'acre', null],
+  [4, 'Small Tools', 300, 'day', 60], // the last one is the price for one hour, an example
 ];
 
 // Bigha sizes are examples, check them before real use
@@ -22,7 +22,7 @@ const landUnits = [
 export async function seedServices(pool) {
   for (const row of services) {
     await pool.query(
-      'INSERT INTO services (id, name, price, price_per) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING',
+      'INSERT INTO services (id, name, price, price_per, hour_price) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING',
       row
     );
   }

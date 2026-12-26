@@ -110,11 +110,12 @@ test('a booking made while logged in is in My bookings, newest first, and only t
   const meena = (await signup(MEENA)).cookie;
   const first = await rent(harish);
   const second = await rent(harish);
-  expect(Object.keys(first).sort()).toEqual(['booking_no', 'track_token']);
+  expect(Object.keys(first).sort()).toEqual(['booking_no', 'bookings', 'track_token']);
   const mine = await myBookings(harish);
   expect(mine.map((b) => b.booking_no)).toEqual([second.booking_no, first.booking_no]);
   expect(mine[1]).toEqual({
     ...(await call(null, 'GET', `/public/track/${first.track_token}`)).data, track_token: first.track_token,
+    address: { address_line: '', tehsil: '', district: '', pincode: '' },
   });
   expect(await myBookings(meena)).toEqual([]);
 });

@@ -130,20 +130,21 @@ test('the dashboard adds up income, cost and unpaid money', async () => {
 });
 
 test('a new operator can log in and be put on the schedule', async () => {
-  const made = await owner('POST', '/users', { name: 'Suresh', phone: '9000000009', role: 'operator', pin: '5555', active: true });
+  await owner('PUT', '/start-pin', { pin: '5829' });
+  const made = await owner('POST', '/users', { name: 'Suresh', phone: '9000000009', role: 'operator', active: true });
   expect(made.status).toBe(201);
-  expect(made.data).toEqual({ id: expect.any(Number), name: 'Suresh', phone: '9000000009', role: 'operator', active: true });
-  expect((await login('9000000009', '5555')).status).toBe(200);
+  expect(made.data).toEqual({ id: expect.any(Number), name: 'Suresh', phone: '9000000009', role: 'operator', active: true, must_change_pin: true });
+  expect((await login('9000000009', '5829')).status).toBe(200);
   const operators = async () => (await owner('GET', '/resources')).data.filter((r) => r.type === 'operator').map((r) => r.name);
   expect(await operators()).toEqual(['Ramesh Yadav', 'Mahesh Choudhary', 'Suresh']);
   await owner('PATCH', `/users/${made.data.id}`, { name: 'Suresh Patel' });
   expect(await operators()).toContain('Suresh Patel');
   await owner('PATCH', `/users/${made.data.id}`, { active: false });
   expect(await operators()).toHaveLength(2);
-  expect((await login('9000000009', '5555')).status).toBe(403);
+  expect((await login('9000000009', '5829')).status).toBe(403);
   await owner('PATCH', `/users/${made.data.id}`, { active: true });
   expect(await operators()).toContain('Suresh Patel');
-  expect((await owner('POST', '/users', { name: 'X', phone: '9000000009', role: 'staff', pin: '1234' })).status).toBe(409);
+  expect((await owner('POST', '/users', { name: 'Other', phone: '9000000009', role: 'staff' })).status).toBe(409);
 });
 
 test('an operator with jobs cannot be switched off', async () => {
@@ -156,29 +157,29 @@ test('an operator with jobs cannot be switched off', async () => {
 test('a new PIN works at once and logs the person out', async () => {
   const users = (await owner('GET', '/users')).data;
   const id = (name) => users.find((u) => u.name.startsWith(name)).id;
-  await owner('PATCH', `/users/${id('Sunita')}`, { pin: '7777' });
+  await owner('PUT', '/start-pin', { pin: '7391' });
+  await owner('PATCH', `/users/${id('Sunita')}`, { reset_pin: true });
   expect((await call('staff', 'GET', '/me')).status).toBe(401);
   expect((await login('9000000002', '2222')).status).toBe(401);
-  expect((await login('9000000002', '7777')).status).toBe(200);
+  expect((await login('9000000002', '7391')).status).toBe(200);
   // Nobody else can become an owner, not even straight in the database
-  const second = { name: 'B', phone: '9000000008', pin: '1234' };
+  const second = { name: 'Bina', phone: '9000000008' };
   expect((await owner('POST', '/users', { ...second, role: 'owner' })).status).toBe(400);
   expect((await owner('PATCH', `/users/${id('Sunita')}`, { role: 'owner' })).status).toBe(400);
   await expect(pool.query("INSERT INTO users (name, phone, role, pin_hash) VALUES ('B', '9000000008', 'owner', 'x')")).rejects.toThrow('one_owner');
   // The owner stays an active owner
   expect((await owner('PATCH', `/users/${id('Rajesh')}`, { active: false })).status).toBe(400);
   expect((await owner('PATCH', `/users/${id('Rajesh')}`, { role: 'staff' })).status).toBe(400);
-  expect((await owner('PATCH', `/users/${id('Rajesh')}`, { pin: '8888' })).status).toBe(200);
+  expect((await owner('PATCH', `/users/${id('Rajesh')}`, { reset_pin: true })).status).toBe(400);
   expect((await owner('GET', '/me')).status).toBe(200);
-  expect((await owner('PATCH', `/users/${id('Sunita')}`, { pin: '1' })).status).toBe(400);
-  expect((await owner('PATCH', '/users/9999', { name: 'A' })).status).toBe(404);
+  expect((await owner('PATCH', '/users/9999', { name: 'Asha' })).status).toBe(404);
 });
 
 test('farmers are not in the user list and cannot be made staff', async () => {
   const farmer = (await call(null, 'POST', '/signup', { name: 'Meena', phone: '9826099999', village: 'Hatod', pin: '4321' })).data;
   expect((await owner('GET', '/users')).data).toHaveLength(4);
   expect((await owner('PATCH', `/users/${farmer.id}`, { role: 'staff' })).status).toBe(404);
-  expect((await owner('POST', '/users', { name: 'A', phone: '9000000008', role: 'farmer', pin: '1234' })).status).toBe(400);
+  expect((await owner('POST', '/users', { name: 'Asha', phone: '9000000008', role: 'farmer' })).status).toBe(400);
 });
 
 test('prices and land units reach the rent form', async () => {
@@ -201,6 +202,8 @@ test('owner pages are only for the owner', async () => {
   for (const [method, path] of [
     ['GET', '/dashboard'], ['GET', '/users'], ['POST', '/users'], ['PATCH', '/users/1'], ['GET', '/services'],
     ['PATCH', '/services/1'], ['GET', '/land-units'], ['PUT', '/land-units'], ['DELETE', '/land-units/a/b'], ['POST', '/expenses'],
+    ['GET', '/start-pin'], ['PUT', '/start-pin'], ['GET', '/machines'], ['GET', '/machine-types'], ['POST', '/machines'],
+    ['PATCH', '/machines/1'], ['POST', '/tools'],
   ]) {
     for (const who of ['staff', 'ramesh']) expect((await call(who, method, path)).status, `${who} ${path}`).toBe(403);
     expect((await call('nobody', method, path)).status).toBe(401);

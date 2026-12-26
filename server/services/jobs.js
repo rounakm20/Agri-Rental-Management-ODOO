@@ -50,7 +50,7 @@ async function saveWork(db, { bookingId, booking, job, work }) {
 const saveMeter = (db, bookingId, meter) =>
   db.query(
     `UPDATE resources SET current_meter = $2, last_service_meter = coalesce(last_service_meter, $2)
-     WHERE type IN ('tractor', 'harvester')
+     WHERE (type IN ('tractor', 'harvester') OR service_every IS NOT NULL)
        AND id IN (SELECT resource_id FROM schedule WHERE booking_id = $1)`,
     [bookingId, meter]
   );

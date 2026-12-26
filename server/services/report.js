@@ -9,10 +9,10 @@ export function periodStart(period, today = todayInIndia()) {
   return `${month >= 11 ? year : year - 1}-11-01`;
 }
 
-// The machine that earns the money of a job: drill, harvester or reaper, and the tractor for rotavator work
+// The machine that earns the money of a job: drill, harvester or another one, and the tractor for rotavator work
 const MAIN_MACHINE = `
   (SELECT r.id FROM schedule sc JOIN resources r ON r.id = sc.resource_id
-   WHERE sc.booking_id = i.booking_id AND r.type IN ('seed_drill', 'harvester', 'straw_reaper', 'tractor')
+   WHERE sc.booking_id = i.booking_id AND r.type NOT IN ('operator', 'rotavator')
    ORDER BY r.type = 'tractor', r.id LIMIT 1)`;
 
 export async function makeReport(pool, period) {

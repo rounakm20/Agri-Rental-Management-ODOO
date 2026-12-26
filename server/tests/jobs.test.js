@@ -102,7 +102,9 @@ test('a job goes from the schedule to the operator, and everyone sees each new s
     status: 'finished', job: { end_meter: 105.5, acres: 3, amount: 2700, farmer_confirmed: false },
   });
   expect(await track(job)).toBe('finished');
-  expect((await call('staff', 'GET', `/bookings/${job.id}`)).data).toEqual(finished.data);
+  expect((await call('staff', 'GET', `/bookings/${job.id}`)).data).toEqual({
+    ...finished.data, farmer: { ...finished.data.farmer, pending_amount: 0 }, track_token: job.track_token, same_request: [],
+  });
 
   const agreed = await confirm(job.id, { agreed: true });
   expect(agreed.data).toMatchObject({ status: 'billed', job: { farmer_confirmed: true } });

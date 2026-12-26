@@ -76,7 +76,7 @@ test('an existing customer shows fields once, the last booking and the amount du
   await pool.query("INSERT INTO bill_items (bill_id, label, quantity, unit, price, amount, done_on) VALUES (1, 'x', 1, 'acre', 900, 900, now()), (2, 'y', 1, 'acre', 500, 500, now())");
   await pool.query("INSERT INTO payments (bill_id, amount, method, paid_on) VALUES (1, 300, 'cash', now()), (1, 100, 'upi', now())");
   expect(await find(HARISH.phone)).toEqual({
-    id, ...HARISH, pending_amount: 1000,
+    id, ...HARISH, pending_amount: 1000, address: { address_line: '', tehsil: '', district: '', pincode: '' },
     fields: [{ id: expect.any(Number), name: 'Sanwer', district: 'Indore', unit: 'bigha', amount: 5, acres: 3.1 }],
     last_booking: { booking_no, service: 'Seed Drill', wanted_on: today },
   });
@@ -143,11 +143,11 @@ test('search finds a name, a number and a note, and symbols are plain text', asy
 
 test('a website request makes a ticket, and confirming the booking closes it', async () => {
   const booked = await call(null, 'POST', '/public/rent', REQUEST);
-  expect(Object.keys(booked.data).sort()).toEqual(['booking_no', 'track_token']);
+  expect(Object.keys(booked.data).sort()).toEqual(['booking_no', 'bookings', 'track_token']);
   await call(null, 'POST', '/public/rent', REQUEST);
   const [second, first] = (await staff('GET', '/tickets?status=open')).data;
   expect(first).toMatchObject({ source: 'website', name: 'Harish Sharma', existing_customer: false });
-  expect(first.last_note).toBe(`Website request ${booked.data.booking_no}: Seed Drill for ${today}.`);
+  expect(first.last_note).toBe(`Website request for ${today}: ${booked.data.booking_no} Seed Drill.`);
   expect(second.existing_customer).toBe(true);
 
   const booking = (await staff('GET', '/bookings')).data.find((b) => b.ticket_id === first.id);
