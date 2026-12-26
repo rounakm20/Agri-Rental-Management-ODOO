@@ -101,8 +101,8 @@ export function Bills() {
     if (!bill) return;
     setReminding(true);
     try {
-      await api('POST', `/bills/${bill.id}/remind`);
-      toast('Reminder sent on WhatsApp');
+      await api('POST', `/bills/${bill.id}/remind`, undefined, REAL);
+      toast('Reminder saved. See it on the Messages page.');
     } catch (err) {
       toast(err.message || 'Could not send reminder', 'bad');
     } finally {
@@ -228,8 +228,7 @@ export function Bills() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {/* Reminders need the WhatsApp part, which is still demo only */}
-              {bill.due > 0 && !REAL_STAFF_BOOKINGS ? (
+              {bill.due > 0 ? (
                 <Button loading={reminding} onClick={handleRemind}>
                   <Send className="h-4 w-4" aria-hidden="true" />
                   Send reminder

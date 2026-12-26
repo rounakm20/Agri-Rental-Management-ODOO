@@ -5,7 +5,9 @@ import { z } from 'zod';
 import { SELECT_BILL, withoutPhone } from '../db/selectBill.js';
 import { TRACK_COLUMNS, TRACK_TABLES } from '../db/selectTrack.js';
 import { todayInIndia } from '../services/days.js';
+import { transaction } from '../db/transaction.js';
 import { farmerInput, requiredText } from '../services/farmerInput.js';
+import { sendMessage } from '../services/messages.js';
 import { saveRentRequest } from '../services/saveRentRequest.js';
 
 const optionalText = (max) => z.string().trim().max(max, { error: 'This text is too long' }).default('');
@@ -84,15 +86,21 @@ export function publicRoutes(pool) {
     }
 
     // The answer looks the same for a new and a known phone number
-    const booking = await saveRentRequest(pool, {
-      ...input.data,
-      ...details.data,
-      crop: isTool ? '' : input.data.crop,
-      acres,
-      price: service.price,
-      service_name: service.name,
-      user_id: req.user?.role === 'farmer' ? req.user.id : null,
-      track_token: randomBytes(16).toString('base64url'),
+    const { name, phone } = input.data;
+    const booking = await transaction(pool, async (db) => {
+      const saved = await saveRentRequest(db, {
+        ...input.data,
+        ...details.data,
+        source: 'website',
+        crop: isTool ? '' : input.data.crop,
+        acres,
+        price: service.price,
+        service_name: service.name,
+        user_id: req.user?.role === 'farmer' ? req.user.id : null,
+        track_token: randomBytes(16).toString('base64url'),
+      });
+      await sendMessage(db, phone, 'request_received', { name, booking_no: saved.booking_no });
+      return saved;
     });
     res.status(201).json(booking);
   });

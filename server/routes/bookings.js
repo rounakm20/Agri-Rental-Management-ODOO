@@ -4,9 +4,11 @@ import { findBooking, SELECT_BOOKING } from '../db/selectBooking.js';
 import { transaction } from '../db/transaction.js';
 import { allow } from '../middleware/allow.js';
 import { todayInIndia } from '../services/days.js';
+import { tellFarmer } from '../services/messages.js';
 import { createPhoneBooking } from '../services/phoneBooking.js';
-import { readInput } from '../services/readInput.js';
+import { readId, readInput } from '../services/readInput.js';
 import { closeTicket } from '../services/tickets.js';
+import { UserError } from '../services/userError.js';
 
 const STATUSES = ['requested', 'confirmed', 'scheduled', 'in_progress', 'finished', 'billed', 'disputed', 'cancelled'];
 
@@ -36,6 +38,10 @@ const phoneBookingInput = z.object({
   ticket_id: id('Ticket not found').nullish(),
 });
 
+const moveInput = z.object({
+  reason: z.string({ error: 'Please write a reason' }).trim().min(1, { error: 'Please write a reason' }).max(500, { error: 'This text is too long' }),
+});
+
 export function bookingRoutes(pool) {
   const router = Router();
   router.use(allow('owner', 'staff'));
@@ -60,6 +66,24 @@ export function bookingRoutes(pool) {
   router.post('/', async (req, res) => {
     const bookingId = await createPhoneBooking(pool, readInput(phoneBookingInput, req.body));
     res.status(201).json(await findBooking(pool, bookingId));
+  });
+
+  // For an emergency: first in its machine's queue, with the reason written down
+  router.post('/:id/move-up', async (req, res) => {
+    const bookingId = readId(req.params.id, 'Booking not found');
+    const { reason } = readInput(moveInput, req.body);
+    await transaction(pool, async (db) => {
+      const { rows } = await db.query('SELECT status, service_id FROM bookings WHERE id = $1 FOR UPDATE', [bookingId]);
+      if (!rows[0]) throw new UserError(404, 'Booking not found');
+      if (rows[0].status !== 'confirmed') throw new UserError(409, 'Only a confirmed booking is in the queue');
+      await db.query(
+        `UPDATE bookings SET queue_at = (SELECT min(queue_at) - interval '1 millisecond' FROM bookings
+                                         WHERE service_id = $2 AND status = 'confirmed') WHERE id = $1`,
+        [bookingId, rows[0].service_id]
+      );
+      await db.query('INSERT INTO queue_moves (booking_id, reason, user_id) VALUES ($1, $2, $3)', [bookingId, reason, req.user.id]);
+    });
+    res.json(await findBooking(pool, bookingId));
   });
 
   router.get('/:id', async (req, res) => {
@@ -93,6 +117,7 @@ export function bookingRoutes(pool) {
       if (rows[0]?.ticket_id) {
         await closeTicket(db, rows[0].ticket_id, `Booking ${rows[0].booking_no} ${status}.`);
       }
+      if (rowCount > 0 && status === 'confirmed') await tellFarmer(db, 'booking_confirmed', id.data);
       return rowCount > 0;
     });
     const booking = await findBooking(pool, id.data);

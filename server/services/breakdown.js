@@ -1,12 +1,13 @@
 import { transaction } from '../db/transaction.js';
 import { todayInIndia } from './days.js';
+import { sendMessage, tellFarmer } from './messages.js';
 import { addNote, createTicket } from './tickets.js';
 import { UserError } from './userError.js';
 
 // The jobs of this machine that are not over yet. The bookings are locked, always before the machine.
 const lockJobs = async (db, resourceId) =>
   (await db.query(
-    `SELECT b.id, b.status, b.booking_no, f.id AS farmer_id, f.name, f.phone FROM bookings b JOIN farmers f ON f.id = b.farmer_id
+    `SELECT b.id, b.status, b.booking_no, b.village, f.id AS farmer_id, f.name, f.phone FROM bookings b JOIN farmers f ON f.id = b.farmer_id
      WHERE b.status IN ('scheduled', 'in_progress')
        AND b.id IN (SELECT booking_id FROM schedule WHERE resource_id = $1 AND (ends_at > now() OR booking_id IN
                       (SELECT id FROM bookings WHERE status = 'in_progress')))
@@ -16,7 +17,7 @@ const lockJobs = async (db, resourceId) =>
 
 // A machine broke down. In one transaction: save the repair, put its coming jobs back in the
 // queue at their old place, and block the machine until the end of tomorrow.
-// Staff get a follow-up for each farmer, because there are no WhatsApp messages yet.
+// The farmers and the mechanic get a message, and staff get a follow-up for each farmer.
 export function reportBreakdown(pool, { resourceId, bookingId = null, operatorId, userId, note }) {
   return transaction(pool, async (db) => {
     await lockJobs(db, resourceId);
@@ -47,6 +48,13 @@ export function reportBreakdown(pool, { resourceId, bookingId = null, operatorId
       await addNote(db, ticketId, running
         ? `${machine.name} broke down during ${job.booking_no}: ${note}. Work done so far is kept. Call the farmer.`
         : `${machine.name} broke down, so ${job.booking_no} is back in the queue. Call the farmer and schedule it again.`);
+      await tellFarmer(db, 'breakdown', job.id);
+    }
+
+    const mechanic = process.env.MECHANIC_PHONE;
+    if (/^\d{10}$/.test(mechanic ?? '')) {
+      const place = jobs.find((job) => job.status === 'in_progress')?.village ?? '-';
+      await sendMessage(db, mechanic, 'mechanic_alert', { machine: machine.name, village: place, note });
     }
 
     await blockForRepair(db, { resourceId, repairId: repair.rows[0].id, note });

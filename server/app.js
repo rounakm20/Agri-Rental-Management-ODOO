@@ -6,12 +6,14 @@ import { billRoutes } from './routes/bills.js';
 import { bookingRoutes } from './routes/bookings.js';
 import { crmRoutes } from './routes/crm.js';
 import { jobRoutes } from './routes/jobs.js';
+import { messageRoutes } from './routes/messages.js';
 import { myBillRoutes } from './routes/myBills.js';
 import { myBookingRoutes } from './routes/myBookings.js';
 import { publicRoutes } from './routes/public.js';
 import { repairRoutes } from './routes/repairs.js';
 import { reportRoutes } from './routes/reports.js';
 import { scheduleRoutes } from './routes/schedule.js';
+import { webhookRoutes } from './routes/webhook.js';
 import { photoFolder } from './services/photos.js';
 import { settingsRoutes } from './routes/settings.js';
 import { toolRoutes } from './routes/tools.js';
@@ -21,6 +23,7 @@ export function createApp(pool, extraRoutes) {
   const app = express();
   if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
+  app.use('/api/webhooks/whatsapp', webhookRoutes(pool));
   app.use(express.json(), sessions(pool), loadUser(pool));
   app.use('/api', authRoutes(pool));
   app.use('/api/public', publicRoutes(pool));
@@ -35,9 +38,10 @@ export function createApp(pool, extraRoutes) {
   app.use('/api', repairRoutes(pool));
   app.use('/api', reportRoutes(pool));
   app.use('/api', settingsRoutes(pool));
+  app.use('/api', messageRoutes(pool));
   if (extraRoutes) app.use('/api', extraRoutes);
 
-  // Job photos are for the team, not for farmers or visitors
+  // Job photos and voice notes are for the team, not for farmers or visitors
   app.use('/uploads', allow('owner', 'staff', 'operator'), express.static(photoFolder(), {
     index: false,
     setHeaders: (res) => res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' }),

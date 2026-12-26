@@ -46,6 +46,71 @@ const SOURCE_LABELS = {
   website: 'Website',
 };
 
+// 'Voice note: /uploads/x.ogg' gets a player
+function NoteText({ note }) {
+  const link = /\/uploads\/[\w.-]+/.exec(note)?.[0];
+  if (!link) return <p className="text-sm break-words whitespace-pre-line text-ink">{note}</p>;
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-ink">{note.replace(link, '')}</p>
+      <audio controls src={link} className="w-full" />
+    </div>
+  );
+}
+
+// For a farmer who calls and forgot the PIN
+function FarmerPin({ phoneNumber }) {
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [pin, setPin] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const save = async (e) => {
+    e.preventDefault();
+    if (!/^\d{4,6}$/.test(pin)) {
+      toast('Enter a 4 to 6 digit PIN', 'bad');
+      return;
+    }
+    setSaving(true);
+    try {
+      await api('POST', '/farmers/reset-pin', { phone: phoneNumber, pin }, REAL);
+      toast('New PIN saved. Tell it to the farmer.');
+      setPin('');
+      setOpen(false);
+    } catch (err) {
+      toast(err.message || 'Could not save the PIN', 'bad');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <Button className="w-full" onClick={() => setOpen(true)}>
+        Reset farmer PIN
+      </Button>
+    );
+  }
+  return (
+    <form onSubmit={save} className="space-y-3 rounded-lg border border-line bg-page p-4">
+      <Input
+        label="New PIN for the farmer"
+        inputMode="numeric"
+        maxLength={6}
+        value={pin}
+        onChange={(e) => setPin(e.target.value.trim())}
+        hint="Only when the farmer is calling from this number. It logs them out everywhere."
+      />
+      <div className="flex justify-end gap-2">
+        <Button onClick={() => setOpen(false)}>Cancel</Button>
+        <Button kind="main" type="submit" loading={saving}>
+          Save new PIN
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 export function Tickets() {
   const toast = useToast();
   const navigate = useNavigate();
@@ -449,6 +514,7 @@ export function Tickets() {
                 Make booking
               </Button>
             </div>
+            {ticket.has_account ? <FarmerPin key={ticket.id} phoneNumber={ticket.phone} /> : null}
 
             <div className="space-y-3">
               <h4 className="text-sm font-semibold text-ink">Notes history</h4>
@@ -456,7 +522,7 @@ export function Tickets() {
                 <div className="space-y-2">
                   {ticket.notes.map((n) => (
                     <div key={n.id} className="rounded-lg border border-line bg-card p-3">
-                      <p className="text-sm text-ink">{n.note}</p>
+                      <NoteText note={n.note} />
                       <p className="mt-1 text-xs text-muted">{dateTime(n.created_at)}</p>
                     </div>
                   ))}

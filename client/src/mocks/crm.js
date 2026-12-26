@@ -276,6 +276,18 @@ export default [
   ],
   [
     'POST',
+    '/farmers/reset-pin',
+    ({ body }) => {
+      requireAuth(['owner', 'staff']);
+      const account = getStore().users.find((u) => u.role === 'farmer' && u.phone === body?.phone);
+      if (!account) throw { status: 404, message: 'This number has no farmer account' };
+      account.pin = body.pin;
+      saveStore();
+      return { ok: true };
+    },
+  ],
+  [
+    'POST',
     '/farmers/:id/fields',
     ({ params, body }) => {
       requireAuth(['owner', 'staff']);
@@ -350,6 +362,7 @@ export default [
       return {
         ...ticket,
         notes: (ticket.notes || []).map((n) => ({ ...n })),
+        has_account: store.users.some((u) => u.role === 'farmer' && u.phone === ticket.phone),
       };
     },
   ],

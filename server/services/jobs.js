@@ -1,5 +1,6 @@
 import { transaction } from '../db/transaction.js';
 import { makeBill } from './makeBill.js';
+import { tellFarmer } from './messages.js';
 import { UserError } from './userError.js';
 
 const OVERLAP = '23P01'; // PostgreSQL's code when the no_overlap rule stops a change
@@ -83,6 +84,7 @@ export function finishJob(pool, { bookingId, operatorId, work, photo }) {
     await saveMeter(db, bookingId, work.end_meter);
     await saveRealTime(db, 'UPDATE schedule SET ends_at = now() WHERE booking_id = $1 AND starts_at < now()', bookingId);
     await setStatus(db, bookingId, 'finished');
+    await tellFarmer(db, 'job_finished', bookingId);
   });
 }
 

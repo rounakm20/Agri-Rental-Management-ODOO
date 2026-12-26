@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { transaction } from '../db/transaction.js';
+import { tellFarmer } from './messages.js';
 import { closeTicket } from './tickets.js';
 import { UserError } from './userError.js';
 
@@ -30,6 +31,7 @@ export function createPhoneBooking(pool, input) {
         input.ticket_id]
     );
     if (input.ticket_id) await closeTicket(db, input.ticket_id, `Booking ${rows[0].booking_no} made on the phone.`);
+    await tellFarmer(db, 'booking_confirmed', rows[0].id);
     return rows[0].id;
   });
 }

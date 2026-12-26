@@ -4,6 +4,8 @@ import { SELECT_BILL } from '../db/selectBill.js';
 import { transaction } from '../db/transaction.js';
 import { allow } from '../middleware/allow.js';
 import { todayInIndia } from '../services/days.js';
+import { rupees } from '../services/messageTemplates.js';
+import { publicLink, sendMessage } from '../services/messages.js';
 import { readId, readInput } from '../services/readInput.js';
 import { UserError } from '../services/userError.js';
 
@@ -60,6 +62,25 @@ export function billRoutes(pool) {
       return findBill(db, id);
     });
     res.json(bill);
+  });
+
+  // At most once a day for each bill, so nobody is reminded twice by a double click
+  router.post('/:id/remind', async (req, res) => {
+    const id = billId(req);
+    await transaction(pool, async (db) => {
+      await db.query('SELECT id FROM bills WHERE id = $1 FOR UPDATE', [id]);
+      const { farmer, due, public_token } = await findBill(db, id);
+      if (due <= 0) throw new UserError(400, 'This bill is already paid');
+      const link = publicLink(`/bill/${public_token}`);
+      const sent = await db.query(
+        `SELECT 1 FROM messages WHERE template = 'payment_reminder' AND template_values->>'link' = $1 AND status <> 'failed'
+           AND (created_at AT TIME ZONE 'Asia/Kolkata')::date = $2`,
+        [link, todayInIndia()]
+      );
+      if (sent.rowCount > 0) throw new UserError(409, 'A reminder was already sent today');
+      await sendMessage(db, farmer.phone, 'payment_reminder', { name: farmer.name, due: rupees(due), link });
+    });
+    res.sendStatus(204);
   });
 
   return router;

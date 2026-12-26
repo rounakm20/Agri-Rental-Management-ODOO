@@ -7,6 +7,7 @@ import { farmerInput, requiredText } from '../services/farmerInput.js';
 import { readId, readInput } from '../services/readInput.js';
 import { addNote, createTicket, nextFollowUp } from '../services/tickets.js';
 import { UserError } from '../services/userError.js';
+import { resetFarmerPin } from '../services/users.js';
 
 const text = (max) => z.string().trim().max(max, { error: 'This text is too long' });
 const followUpDay = z.iso.date({ error: 'Choose a follow-up date' })
@@ -18,6 +19,10 @@ const fieldInput = z.object({
   unit: requiredText('Choose district and unit'),
   amount: z.number({ error: 'Enter a valid amount' })
     .min(0.01, { error: 'Enter a valid amount' }).max(10000, { error: 'Enter a valid amount' }),
+});
+const pinInput = z.object({
+  phone: farmerInput.phone,
+  pin: z.string({ error: 'Choose a 4 to 6 digit PIN' }).trim().regex(/^\d{4,6}$/, { error: 'Choose a 4 to 6 digit PIN' }),
 });
 const listInput = z.object({
   status: z.enum(['due', 'open', 'closed'], { error: 'Wrong filter' }).optional(),
@@ -70,7 +75,8 @@ export function crmRoutes(pool) {
     const { rows } = await pool.query(`${SELECT_TICKET} WHERE id = $1`, [id]);
     if (!rows[0]) throw new UserError(404, 'Ticket not found');
     const notes = await pool.query('SELECT id, note, created_at FROM ticket_notes WHERE ticket_id = $1 ORDER BY id', [id]);
-    return { ...rows[0], notes: notes.rows };
+    const account = await pool.query("SELECT 1 FROM users WHERE phone = $1 AND role = 'farmer'", [rows[0].phone]);
+    return { ...rows[0], notes: notes.rows, has_account: account.rowCount > 0 };
   };
 
   // null means a new customer
@@ -87,6 +93,11 @@ export function crmRoutes(pool) {
       [name, phone, village]
     );
     res.status(201).json(await findFarmer('f.phone', phone));
+  });
+
+  router.post('/farmers/reset-pin', staff, async (req, res) => {
+    await resetFarmerPin(pool, readInput(pinInput, req.body));
+    res.json({ ok: true });
   });
 
   router.post('/farmers/:id/fields', staff, async (req, res) => {
@@ -137,7 +148,7 @@ export function crmRoutes(pool) {
       await addNote(db, ticketId, input.note || (missed ? 'Missed call.' : 'Call saved.'));
       return ticketId;
     });
-    const { notes: _notes, ...ticket } = await findTicket(id);
+    const { notes: _notes, has_account: _account, ...ticket } = await findTicket(id);
     res.status(201).json(ticket);
   });
 

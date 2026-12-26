@@ -52,6 +52,18 @@ export const addUser = async (pool, { name, phone, role, pin, active }) => {
     )).rows[0]);
 };
 
+// A farmer who forgot the PIN calls the office. Only farmer accounts can be changed here.
+export async function resetFarmerPin(pool, { phone, pin }) {
+  const hash = await bcrypt.hash(pin, 10);
+  await transaction(pool, async (db) => {
+    const { rows } = await db.query(
+      "UPDATE users SET pin_hash = $2 WHERE phone = $1 AND role = 'farmer' RETURNING id", [phone, hash]
+    );
+    if (!rows[0]) throw new UserError(404, 'This number has no farmer account');
+    await db.query("DELETE FROM session WHERE sess->>'userId' = $1", [String(rows[0].id)]);
+  });
+}
+
 export const changeUser = async (pool, { id, ownId, changes }) => {
   // So there is always an owner who can log in
   if (id === ownId && (changes.active === false || (changes.role && changes.role !== 'owner'))) {

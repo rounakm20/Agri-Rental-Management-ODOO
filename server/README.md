@@ -13,6 +13,9 @@ Built so far:
 - Breakdowns and diesel, for operators too: `POST /api/breakdowns`, `POST /api/diesel`
 - Insights for owner and staff: `GET /api/insights?days=`
 - Owner only: `GET /api/dashboard?period=`, `/api/users`, `/api/services`, `/api/land-units`, `POST /api/expenses`
+- WhatsApp: `GET /api/messages`, `POST /api/bills/:id/remind`, `GET` and `POST /api/webhooks/whatsapp`. For trying it in fake mode: `GET /api/message-mode`, `POST /api/messages/test`
+- `POST /api/bookings/:id/move-up` puts a booking first in its queue, with a reason
+- `POST /api/farmers/reset-pin` for a farmer who forgot the PIN
 - Operator's own jobs: `GET /api/my-jobs?date=`, `POST /api/jobs/:booking_id/start`, `/finish` (with a photo) and `/confirm`
 - Staff settle a complaint: `POST /api/jobs/:booking_id/resolve`
 - Bills for owner and staff: `GET /api/bills?status=&village=`, `GET /api/bills/:id`, `POST /api/bills/:id/payments`
@@ -44,7 +47,7 @@ In `client/.env` keep `VITE_USE_MOCK=true` and switch on the parts you want. All
 
 With both on, the staff Bookings page shows the saved bookings, and staff can confirm or cancel them. Confirming puts a booking at the end of the queue for its machine. The Schedule page then gives it the machines, an operator and a time.
 
-The operator then sees the job on My Jobs, and the finished work goes to the Bills page. Only Messages still shows demo data.
+The operator then sees the job on My Jobs, and the finished work goes to the Bills page. Messages shows the WhatsApp chats.
 
 A booking also has `contact_name`, `village` and `note`, which are not in the API contract. They hold what the farmer typed on the form.
 
@@ -59,7 +62,7 @@ There is no OTP, so an account does not prove whose phone number it is. That is 
 - A booking made while logged in is saved with the account (`bookings.user_id`).
 - One made without login is added with its secret track link, and only if it has the same phone number. A booking number is not enough, because the numbers are easy to guess.
 
-There is no way to reset a forgotten PIN yet.
+A farmer who forgot the PIN calls the office from the same number, and staff set a new one from the ticket. There is no OTP, so staff must check that the call comes from that number.
 
 ## Calls and follow-ups
 
@@ -86,7 +89,7 @@ A payment locks the bill first, so payments at the same moment cannot go over th
 
 A farmer's account shows a bill only when every booking on it is in that account, for the same reason as above: there is no OTP. Anyone with the bill link can open that bill, but it has no phone number.
 
-Not built yet: payment reminders (they need WhatsApp, so the button is hidden with real data) and the straw reaper ticket after a harvest.
+A payment reminder goes out at most once a day for each bill. After a harvest is billed, staff get a ticket to ask about the straw reaper.
 
 ## Small tools
 
@@ -96,7 +99,7 @@ A tool that comes back with "Broken" in its condition stays aside until staff pr
 
 ## Breakdowns and service
 
-`services/breakdown.js` does this in one transaction: save the repair, take the machine's coming jobs off the board, put those bookings back in the queue at their old place, and block the machine until the end of tomorrow. A job that is running stays, so the operator can finish it with the meter reading. Staff get a follow-up due today for each farmer, because WhatsApp messages are not built yet. "Mark fixed" frees the machine at once.
+`services/breakdown.js` does this in one transaction: save the repair, take the machine's coming jobs off the board, put those bookings back in the queue at their old place, and block the machine until the end of tomorrow. A job that is running stays, so the operator can finish it with the meter reading. Each farmer gets a message, the number in `MECHANIC_PHONE` gets one too, and staff get a follow-up due today for each farmer. "Mark fixed" frees the machine at once.
 
 Service counts engine hours from the first job, for tractors and the harvester. The hours between services in `db/seedParts.js` are examples. Spare parts start at 0 in stock, so fill in the real count.
 
@@ -105,8 +108,25 @@ Service counts engine hours from the first job, for tractors and the harvester. 
 - Insights count only work that was really started, not jobs that are still a plan. In 30 days, 240 hours or more is overused and under 60 is idle, and other periods are in proportion.
 - The income of a job goes to its drill, harvester or reaper, and to the tractor for rotavator work. Small tools are in the total income but not in the list of machines. Cost is diesel, repairs and expenses. Pending is all unpaid money, also from before the chosen period.
 - Adding an operator in Settings also puts them on the schedule board. An operator who still has jobs cannot be deactivated.
-- A new PIN logs that person out everywhere. Farmers are not in the user list, so their PIN cannot be reset yet.
+- A new PIN logs that person out everywhere. Farmers are not in the user list. Staff reset their PIN from a ticket of that number.
 - A new price is used for new bookings only.
+
+## WhatsApp
+
+`MESSAGE_MODE=fake` is the normal setting: messages are only saved and shown on the Messages page, and nothing is sent. There staff can also write as a farmer to try the booking chat.
+
+- `services/messages.js` saves a message in the same transaction as the change it is about. With real WhatsApp it waits as `queued`, and `services/whatsapp.js` sends it afterwards. So a WhatsApp problem never breaks a booking.
+- `services/bot.js` is the booking chat: "Hi", machine, field (or name, village and land for a new number), date, estimate, yes. The booking is a request that staff confirm. After two answers it does not understand, and for any other question or a voice note, staff get a ticket due today.
+- The texts are in `services/messageTemplates.js`. They differ a little from the first design, because Meta does not allow a parameter at the start or end of a text.
+
+To switch on real WhatsApp:
+
+1. In Meta's App Dashboard, add WhatsApp and get a permanent token, the phone number id and the app secret.
+2. Create the templates from `services/messageTemplates.js` in WhatsApp Manager: same names, language Hindi (`hi`), named parameters such as `{{name}}`. Wait until Meta approves them.
+3. In `.env` set `MESSAGE_MODE=whatsapp`, `PUBLIC_URL` and all `WHATSAPP_` values. `WHATSAPP_API_VERSION` is the newest version in Meta's Graph API changelog, for example `v26.0`. `WHATSAPP_VERIFY_TOKEN` is any secret text you choose. The server does not start if one is missing.
+4. The website needs a public https address. In the Dashboard set the webhook to `https://YOUR-ADDRESS/api/webhooks/whatsapp` with the same verify token, and subscribe to `messages`.
+
+This code was tested only against a stand-in for Meta, not with a real token.
 
 ## No double booking
 

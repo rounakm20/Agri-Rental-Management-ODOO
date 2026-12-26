@@ -27,8 +27,6 @@ const SOURCE_LABELS = {
   whatsapp: 'WhatsApp',
 };
 
-// Bookings from the database. Moving up the queue is not in the backend yet, so that
-// button is hidden with real data.
 const REAL = { real: REAL_STAFF_BOOKINGS };
 
 export function Bookings() {
@@ -274,7 +272,7 @@ export function Bookings() {
     }
     setActionLoading(true);
     try {
-      await api('POST', `/bookings/${selectedBooking.id}/move-up`, { reason: moveUpReason.trim() });
+      await api('POST', `/bookings/${selectedBooking.id}/move-up`, { reason: moveUpReason.trim() }, REAL);
       toast('Moved to front of queue');
       setMoveUpReason('');
       setShowMoveUp(false);
@@ -729,7 +727,7 @@ export function Bookings() {
                 )
               ) : null}
 
-              {selectedBooking.status === 'confirmed' && selectedBooking.queue_position > 1 && !REAL_STAFF_BOOKINGS ? (
+              {selectedBooking.status === 'confirmed' && selectedBooking.queue_position > 1 ? (
                 <Button onClick={() => setShowMoveUp((v) => !v)}>
                   <ArrowUp className="h-4 w-4" aria-hidden="true" />
                   Move to front

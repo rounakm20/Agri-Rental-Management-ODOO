@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { Button, ErrorBox, Input } from '../../components/index.js';
 import { homeForRole, useAuth } from '../../lib/auth.jsx';
+import { CONFIG } from '../../lib/config.js';
 import { cleanPhone } from '../../lib/format.js';
 import { AccountPage, PinInput } from './AccountPage.jsx';
 import { useLang } from './useLang.js';
@@ -95,6 +96,12 @@ export function Login() {
           <Link to="/signup" state={{ add }} className="font-semibold text-brand underline underline-offset-4">
             {t.signupBtn}
           </Link>
+        </p>
+        <p>
+          {t.forgotPin}{' '}
+          <a href={`tel:${CONFIG.phone}`} className="font-semibold text-brand underline underline-offset-4">
+            {CONFIG.phoneDisplay}
+          </a>
         </p>
         <p>
           {t.rentWithout}{' '}

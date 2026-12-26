@@ -1,4 +1,5 @@
 import { transaction } from '../db/transaction.js';
+import { tellFarmer } from './messages.js';
 import { UserError } from './userError.js';
 
 // Time kept free before and after a job, for driving between villages
@@ -58,6 +59,7 @@ export function bookMachines(pool, { bookingId, resourceIds, start, end, move = 
     if (move) await db.query('DELETE FROM schedule WHERE booking_id = $1', [bookingId]);
     await reserve(db, { resourceIds, bookingId, kind: 'job', start, end, gap: DRIVING_GAP });
     await db.query("UPDATE bookings SET status = 'scheduled' WHERE id = $1", [bookingId]);
+    await tellFarmer(db, 'machine_scheduled', bookingId);
   });
 }
 
