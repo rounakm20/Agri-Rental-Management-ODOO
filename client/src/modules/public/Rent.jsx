@@ -12,7 +12,9 @@ import {
 } from '../../components/index.js';
 import { api } from '../../lib/api.js';
 import { cleanPhone, date as formatDate, money, number, todayISO } from '../../lib/format.js';
+import { useAuth } from '../../lib/auth.jsx';
 import { useApi } from '../../lib/useApi.js';
+import { AccountLink } from './AccountLink.jsx';
 import { MachineArt, machineKind } from './MachineArt.jsx';
 import { PublicHeader } from './PublicHeader.jsx';
 import { serviceDisplayName, serviceUnitText, unitDisplayName } from './text.js';
@@ -20,6 +22,7 @@ import { useLang } from './useLang.js';
 
 export function Rent() {
   const { lang, t, toggleLang } = useLang();
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const fromUrl = (key) => searchParams.get(key) || ''; // filled by the price check on the landing page
   const preselectedServiceId = fromUrl('service');
@@ -46,6 +49,17 @@ export function Rent() {
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState(null);
   const inFlightRef = useRef(false);
+
+  // A logged-in farmer does not type these again, but can change them
+  useEffect(() => {
+    if (user?.role !== 'farmer') return;
+    setForm((prev) => ({
+      ...prev,
+      name: prev.name || user.name,
+      phone: prev.phone || user.phone,
+      village: prev.village || user.village,
+    }));
+  }, [user]);
 
   // Sync preselected service once services load
   useEffect(() => {
@@ -256,6 +270,11 @@ export function Rent() {
                   {t.bookAnother}
                 </Button>
               </div>
+              <AccountLink
+                t={t}
+                token={confirmation.track_token}
+                details={{ name: form.name.trim(), phone: cleanPhone(form.phone), village: form.village.trim() }}
+              />
             </div>
           </Card>
         </main>

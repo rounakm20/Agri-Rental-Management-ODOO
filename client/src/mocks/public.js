@@ -1,7 +1,24 @@
-import { getStore, saveStore } from './store.js';
+import { getSessionUser, getStore, saveStore } from './store.js';
 
 function makeToken() {
   return `trk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+// What a farmer sees about a booking, here and in "My bookings"
+export function trackView(b) {
+  const operator = (b.resources || []).find((r) => r.type === 'operator');
+  return {
+    booking_no: b.booking_no,
+    service: b.service.name,
+    village: b.farmer.village,
+    acres: b.field ? b.field.acres : null,
+    days: b.days ?? null,
+    wanted_on: b.wanted_on,
+    status: b.status,
+    queue_position: b.queue_position,
+    starts_at: b.starts_at,
+    operator_name: operator ? operator.name : null,
+  };
 }
 
 export default [
@@ -59,6 +76,7 @@ export default [
         };
       }
 
+      const account = getSessionUser();
       const id = store.seq.booking++;
       const bookingNo = `DR-${id}`;
       const trackToken = makeToken();
@@ -86,6 +104,7 @@ export default [
         ends_at: null,
         resources: [],
         operator_user_id: null,
+        user_id: account?.role === 'farmer' ? account.id : null,
         job: null,
         note: String(body?.note ?? '').trim(),
       });
@@ -102,19 +121,7 @@ export default [
       const b = store.bookings.find((item) => item.track_token === params.token);
       if (!b) throw { status: 404, message: 'Booking not found' };
 
-      const operator = (b.resources || []).find((r) => r.type === 'operator');
-      return {
-        booking_no: b.booking_no,
-        service: b.service.name,
-        village: b.farmer.village,
-        acres: b.field ? b.field.acres : null,
-        days: b.days ?? null,
-        wanted_on: b.wanted_on,
-        status: b.status,
-        queue_position: b.queue_position,
-        starts_at: b.starts_at,
-        operator_name: operator ? operator.name : null,
-      };
+      return trackView(b);
     },
   ],
   [

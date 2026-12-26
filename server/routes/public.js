@@ -2,23 +2,16 @@ import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
-import { QUEUE_POSITION } from '../db/queuePosition.js';
+import { TRACK_COLUMNS, TRACK_TABLES } from '../db/selectTrack.js';
+import { farmerInput, requiredText } from '../services/farmerInput.js';
 import { saveRentRequest } from '../services/saveRentRequest.js';
-
-// '+91 98260 12345' and '098260 12345' both become '9826012345'
-const cleanPhone = (value) => value.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
 
 const todayInIndia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
-const requiredText = (error) => z.string({ error }).trim().min(1, { error }).max(100, { error });
 const optionalText = (max) => z.string().trim().max(max, { error: 'This text is too long' }).default('');
 
 const rentInput = z.object({
-  name: requiredText('Please enter your name'),
-  phone: z.string({ error: 'Enter a 10-digit phone number' })
-    .transform(cleanPhone)
-    .pipe(z.string().regex(/^\d{10}$/, { error: 'Enter a 10-digit phone number' })),
-  village: requiredText('Please enter your village'),
+  ...farmerInput,
   service_id: z.int32({ error: 'Please choose a machine' }),
   wanted_on: z.iso.date({ error: 'Please choose a date' })
     .refine((day) => day >= todayInIndia(), { error: 'Choose today or a later date' }),
@@ -97,6 +90,7 @@ export function publicRoutes(pool) {
       crop: isTool ? '' : input.data.crop,
       acres,
       price: service.price,
+      user_id: req.user?.role === 'farmer' ? req.user.id : null,
       track_token: randomBytes(16).toString('base64url'),
     });
     res.status(201).json(booking);
@@ -104,15 +98,7 @@ export function publicRoutes(pool) {
 
   router.get('/track/:token', async (req, res) => {
     const { rows } = await pool.query(
-      `SELECT b.booking_no, s.name AS service, b.village, fi.acres, b.days, b.wanted_on, b.status,
-              ${QUEUE_POSITION} AS queue_position,
-              (SELECT min(sc.starts_at) FROM schedule sc WHERE sc.booking_id = b.id) AS starts_at,
-              (SELECT r.name FROM schedule sc JOIN resources r ON r.id = sc.resource_id
-               WHERE sc.booking_id = b.id AND r.type = 'operator') AS operator_name
-       FROM bookings b
-       JOIN services s ON s.id = b.service_id
-       LEFT JOIN fields fi ON fi.id = b.field_id
-       WHERE b.track_token = $1`,
+      `SELECT ${TRACK_COLUMNS} FROM ${TRACK_TABLES} WHERE b.track_token = $1`,
       [req.params.token]
     );
     if (!rows[0]) return res.status(404).json({ error: 'Booking not found' });

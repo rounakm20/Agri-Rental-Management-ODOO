@@ -1,5 +1,6 @@
 import auth from './auth.js';
 import publicMocks from './public.js';
+import farmer from './farmer.js';
 import operator from './operator.js';
 import settings from './settings.js';
 import dashboard from './dashboard.js';
@@ -14,6 +15,7 @@ import insights from './insights.js';
 const routes = [
   ...auth,
   ...publicMocks,
+  ...farmer,
   ...operator,
   ...settings,
   ...dashboard,

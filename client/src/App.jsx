@@ -30,7 +30,7 @@ export default function App() {
           path={route.path}
           element={
             <ProtectedRoute roles={route.roles}>
-              <Layout nav={nav}>{route.element}</Layout>
+              {route.ownLayout ? route.element : <Layout nav={nav}>{route.element}</Layout>}
             </ProtectedRoute>
           }
         />

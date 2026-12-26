@@ -26,7 +26,7 @@ beforeAll(async () => {
   process.env.SESSION_SECRET ||= 'test-secret';
   await setupDatabase(process.env.TEST_DATABASE_URL);
   pool = createPool(process.env.TEST_DATABASE_URL);
-  await pool.query('TRUNCATE users, session');
+  await pool.query('TRUNCATE users, session CASCADE');
   await seedUsers(pool);
 });
 

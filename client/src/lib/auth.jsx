@@ -9,6 +9,7 @@ export function homeForRole(role) {
   if (role === 'owner') return '/app/dashboard';
   if (role === 'staff') return '/app/tickets';
   if (role === 'operator') return '/app/my-jobs';
+  if (role === 'farmer') return '/my-bookings';
   return '/login';
 }
 
@@ -39,6 +40,12 @@ export function AuthProvider({ children }) {
     return loggedIn;
   }, []);
 
+  const signup = useCallback(async (farmer) => {
+    const made = await api('POST', '/signup', farmer);
+    setUser(made);
+    return made;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api('POST', '/logout');
@@ -48,7 +55,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, logout }}>
       {children}
     </AuthContext.Provider>
   );
@@ -79,6 +86,8 @@ export function ProtectedRoute({ roles, children }) {
   }
 
   if (roles && roles.length > 0 && !roles.includes(user.role)) {
+    // The office pages mean nothing to a farmer, so go straight home
+    if (user.role === 'farmer') return <Navigate to={homeForRole(user.role)} replace />;
     return (
       <div className="mx-auto max-w-md py-12">
         <div className="rounded-lg border border-line bg-card p-6 text-center">

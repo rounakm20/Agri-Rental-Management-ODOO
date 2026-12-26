@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router';
 import { Card, ErrorBox, Loading, Status } from '../../components/index.js';
 import { date as formatDate, dateTime, number } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
+import { AccountLink } from './AccountLink.jsx';
 import { PublicHeader } from './PublicHeader.jsx';
 import { serviceDisplayName } from './text.js';
 import { useLang } from './useLang.js';
@@ -151,6 +152,7 @@ export function Track() {
                 </div>
               </dl>
             </Card>
+            <AccountLink t={t} token={token} />
           </>
         ) : null}
       </main>

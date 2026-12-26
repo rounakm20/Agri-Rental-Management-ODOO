@@ -25,11 +25,12 @@ export async function saveRentRequest(pool, request) {
 
     const booking = await db.query(
       `INSERT INTO bookings (track_token, source, farmer_id, field_id, service_id, contact_name,
-                             village, crop, note, wanted_on, days, price)
-       VALUES ($1, 'website', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                             village, crop, note, wanted_on, days, price, user_id)
+       VALUES ($1, 'website', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING booking_no, track_token`,
       [request.track_token, farmerId, fieldId, request.service_id, request.name, request.village,
-        request.crop, request.note, request.wanted_on, request.days ?? null, request.price]
+        request.crop, request.note, request.wanted_on, request.days ?? null, request.price,
+        request.user_id]
     );
     await db.query('COMMIT');
     return booking.rows[0];

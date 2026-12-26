@@ -20,7 +20,7 @@ beforeAll(async () => {
   const url = process.env.TEST_DATABASE_URL;
   await setupDatabase(url);
   pool = createPool(url);
-  await pool.query('TRUNCATE users, session');
+  await pool.query('TRUNCATE users, session CASCADE');
   await seedUsers(pool);
 
   const extra = Router();

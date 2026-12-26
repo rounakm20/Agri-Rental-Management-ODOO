@@ -3,6 +3,7 @@
 Built so far:
 
 - Login: `POST /api/login`, `GET /api/me`, `POST /api/logout`
+- Farmer's account: `POST /api/signup`, `GET /api/my/bookings`, `POST /api/my/bookings` to add an older booking
 - Farmer's booking without login: `GET /api/public/services`, `GET /api/public/land-units`, `POST /api/public/rent`, `GET /api/public/track/:token`
 - Bookings for owner and staff: `GET /api/bookings`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id` to confirm or cancel
 - Schedule for owner and staff: `GET /api/resources`, `GET /api/schedule?date=`, `GET /api/free-resources`, `POST /api/jobs`, `PUT /api/jobs/:booking_id`, `POST /api/schedule/block`
@@ -28,7 +29,7 @@ npm run dev
 
 In `client/.env` keep `VITE_USE_MOCK=true` and switch on the parts you want. All other pages keep using demo data. Restart the client after the change.
 
-- `VITE_REAL_LOGIN=true`: login
+- `VITE_REAL_LOGIN=true`: login, farmer signup and My bookings (switch on real booking too)
 - `VITE_REAL_BOOKING=true`: prices, land units, the rent form and the track page
 
 With both on, the staff Bookings page shows the saved bookings, and staff can confirm or cancel them. Confirming puts a booking at the end of the queue for its machine. The Schedule page then gives it the machines, an operator and a time.
@@ -38,6 +39,17 @@ The operator's job page still shows demo jobs, so a job from the schedule does n
 A booking also has `contact_name`, `village` and `note`, which are not in the API contract. They hold what the farmer typed on the form.
 
 `GET /api/free-resources` also takes an optional `booking_id`, which is not in the API contract. When a job is moved, its own old time then counts as free.
+
+## Farmer accounts
+
+Farmers are in `users` with the role `farmer`. Signup can make only this role, and the staff APIs refuse it. Booking without an account still works.
+
+There is no OTP, so an account does not prove whose phone number it is. That is why older bookings never appear just because the number matches:
+
+- A booking made while logged in is saved with the account (`bookings.user_id`).
+- One made without login is added with its secret track link, and only if it has the same phone number. A booking number is not enough, because the numbers are easy to guess.
+
+There is no way to reset a forgotten PIN yet.
 
 ## No double booking
 

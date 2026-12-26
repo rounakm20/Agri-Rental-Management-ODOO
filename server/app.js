@@ -2,6 +2,7 @@ import express from 'express';
 import { loadUser, sessions } from './middleware/auth.js';
 import { authRoutes } from './routes/auth.js';
 import { bookingRoutes } from './routes/bookings.js';
+import { myBookingRoutes } from './routes/myBookings.js';
 import { publicRoutes } from './routes/public.js';
 import { scheduleRoutes } from './routes/schedule.js';
 import { UserError } from './services/userError.js';
@@ -13,6 +14,7 @@ export function createApp(pool, extraRoutes) {
   app.use(express.json(), sessions(pool), loadUser(pool));
   app.use('/api', authRoutes(pool));
   app.use('/api/public', publicRoutes(pool));
+  app.use('/api/my/bookings', myBookingRoutes(pool));
   app.use('/api/bookings', bookingRoutes(pool));
   app.use('/api', scheduleRoutes(pool));
   if (extraRoutes) app.use('/api', extraRoutes);

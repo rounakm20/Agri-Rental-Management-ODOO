@@ -2,10 +2,14 @@ CREATE TABLE IF NOT EXISTS users (
   id       serial PRIMARY KEY,
   name     text NOT NULL,
   phone    text NOT NULL UNIQUE CHECK (phone ~ '^[0-9]{10}$'),
-  role     text NOT NULL CHECK (role IN ('owner', 'staff', 'operator')),
+  role     text NOT NULL,
   pin_hash text NOT NULL,
   active   boolean NOT NULL DEFAULT true
 );
+-- Farmers got accounts later, so an older database is changed here too
+ALTER TABLE users ADD COLUMN IF NOT EXISTS village text NOT NULL DEFAULT '';
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('owner', 'staff', 'operator', 'farmer'));
 
 -- Login sessions, in the shape connect-pg-simple needs
 CREATE TABLE IF NOT EXISTS session (
@@ -69,6 +73,9 @@ CREATE TABLE IF NOT EXISTS bookings (
   created_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS bookings_queue_idx ON bookings (service_id, queue_at, id) WHERE status = 'confirmed';
+-- The farmer account this booking belongs to. Empty when it was made without login.
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS user_id int REFERENCES users;
+CREATE INDEX IF NOT EXISTS bookings_user_idx ON bookings (user_id);
 
 -- Machines and operators together, so the same code books both
 CREATE TABLE IF NOT EXISTS resources (

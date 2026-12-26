@@ -6,7 +6,7 @@ export default [
     '/users',
     () => {
       requireAuth(['owner']);
-      return getStore().users.map(publicUser);
+      return getStore().users.filter((u) => u.role !== 'farmer').map(publicUser);
     },
   ],
   [

@@ -34,7 +34,7 @@ export function PublicHeader({ lang, t, toggleLang, showBookButton = true }) {
       {user ? (
         <>
           <Link to={homeForRole(user.role)} onClick={close} className={LINK}>
-            {t.navMyWork}
+            {user.role === 'farmer' ? t.navMyBookings : t.navMyWork}
           </Link>
           <button type="button" onClick={handleLogout} className={`${LINK} inline-flex cursor-pointer items-center gap-2 text-left`}>
             <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -42,10 +42,15 @@ export function PublicHeader({ lang, t, toggleLang, showBookButton = true }) {
           </button>
         </>
       ) : (
-        <Link to="/login" onClick={close} className={`${LINK} inline-flex items-center gap-2`}>
-          <LogIn className="h-4 w-4" aria-hidden="true" />
-          {t.navLogin}
-        </Link>
+        <>
+          <Link to="/login" onClick={close} className={`${LINK} inline-flex items-center gap-2`}>
+            <LogIn className="h-4 w-4" aria-hidden="true" />
+            {t.navLogin}
+          </Link>
+          <Link to="/signup" onClick={close} className={LINK}>
+            {t.navSignup}
+          </Link>
+        </>
       )}
     </>
   );

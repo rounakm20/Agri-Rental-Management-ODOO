@@ -5,11 +5,30 @@ import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { allow } from '../middleware/allow.js';
 import { COOKIE_NAME, cookieOptions } from '../middleware/auth.js';
+import { farmerInput } from '../services/farmerInput.js';
 
 const loginInput = z.object({
   phone: z.string().trim().regex(/^\d{10}$/),
   pin: z.string().trim().regex(/^\d{4,6}$/),
 });
+
+const signupInput = z.object({
+  ...farmerInput,
+  pin: z.string({ error: 'Choose a 4 to 6 digit PIN' }).trim()
+    .regex(/^\d{4,6}$/, { error: 'Choose a 4 to 6 digit PIN' }),
+});
+
+// Only farmers have a village
+const publicUser = ({ id, name, phone, role, active, village }) => ({
+  id, name, phone, role, active, ...(role === 'farmer' && { village }),
+});
+
+// A new session id on every login, so an old one cannot be reused
+async function startSession(req, userId) {
+  await promisify(req.session.regenerate).call(req.session);
+  req.session.userId = userId;
+  await promisify(req.session.save).call(req.session);
+}
 
 // Compared when the phone is unknown, so both cases take the same time
 const unknownUserHash = bcrypt.hashSync('unknown', 10);
@@ -20,6 +39,13 @@ function checkLoginInput(req, res, next) {
     return res.status(400).json({ error: 'Enter a 10-digit phone number and a 4 to 6 digit PIN' });
   }
   req.login = input.data;
+  next();
+}
+
+function checkSignupInput(req, res, next) {
+  const input = signupInput.safeParse(req.body ?? {});
+  if (!input.success) return res.status(400).json({ error: input.error.issues[0].message });
+  req.signup = input.data;
   next();
 }
 
@@ -42,14 +68,33 @@ export function authRoutes(pool) {
     if (!user || !pinIsRight) return res.status(401).json({ error: 'Wrong phone number or PIN' });
     if (!user.active) return res.status(403).json({ error: 'This account is inactive' });
 
-    // A new session id on every login, so an old one cannot be reused
-    await promisify(req.session.regenerate).call(req.session);
-    req.session.userId = user.id;
-    await promisify(req.session.save).call(req.session);
-    res.json({ id: user.id, name: user.name, phone: user.phone, role: user.role, active: user.active });
+    await startSession(req, user.id);
+    res.json(publicUser(user));
   });
 
-  router.get('/me', allow(), (req, res) => res.json(req.user));
+  // Also stops someone from testing many numbers to see which have an account
+  const limitSignups = rateLimit({
+    windowMs: 10 * 60 * 1000,
+    limit: 20,
+    message: { error: 'Too many tries. Please try again after 10 minutes.' },
+  });
+
+  // Always makes a farmer. Staff accounts are never made here.
+  router.post('/signup', checkSignupInput, limitSignups, async (req, res) => {
+    const { name, phone, village, pin } = req.signup;
+    const { rows } = await pool.query(
+      `INSERT INTO users (name, phone, village, role, pin_hash) VALUES ($1, $2, $3, 'farmer', $4)
+       ON CONFLICT (phone) DO NOTHING RETURNING *`,
+      [name, phone, village, await bcrypt.hash(pin, 10)]
+    );
+    if (!rows[0]) {
+      return res.status(409).json({ error: 'This number already has an account. Please log in.' });
+    }
+    await startSession(req, rows[0].id);
+    res.status(201).json(publicUser(rows[0]));
+  });
+
+  router.get('/me', allow(), (req, res) => res.json(publicUser(req.user)));
 
   router.post('/logout', async (req, res) => {
     await promisify(req.session.destroy).call(req.session);
