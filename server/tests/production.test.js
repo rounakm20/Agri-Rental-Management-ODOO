@@ -79,10 +79,10 @@ test('page links open on refresh, but a wrong API or asset address is still 404'
 
 test('behind a proxy the login cookie is secure, and each visitor has an own address', async () => {
   await addFirstOwner(pool, OWNER);
-  Object.assign(process.env, { NODE_ENV: 'production', TRUST_PROXY: '2' });
+  Object.assign(process.env, { NODE_ENV: 'production', TRUST_PROXY: '3' });
   try {
     await listen(createApp(pool), async (base) => {
-      const headers = { 'Content-Type': 'application/json', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '6.6.6.6, 1.2.3.4, 10.0.0.1' };
+      const headers = { 'Content-Type': 'application/json', 'X-Forwarded-Proto': 'https', 'X-Forwarded-For': '6.6.6.6, 1.2.3.4, 104.22.66.99, 10.0.0.1' }; // 6.6.6.6 is made up by the visitor
       expect(await (await fetch(`${base}/api/health`, { headers })).json()).toEqual({ ok: true, ip: '1.2.3.4' });
       const res = await fetch(`${base}/api/login`, { method: 'POST', headers, body: JSON.stringify(OWNER) });
       expect(res.status).toBe(200);

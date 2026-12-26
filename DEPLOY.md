@@ -17,7 +17,7 @@ Render runs everything: one web service (the website and the API at one address)
 
 ### Check the visitor address once
 
-Open `https://YOUR-ADDRESS/api/health`. The `ip` there must be your own internet address, the same as on a "what is my IP" website. If it is not, change `TRUST_PROXY` in `render.yaml` to `1` or `3`, push it and check again. When it is wrong, all visitors count as one person, and after 5 bookings in 10 minutes everyone has to wait.
+Open `https://YOUR-ADDRESS/api/health`. The `ip` there must be your own internet address, the same as on a "what is my IP" website. If it is not, change `TRUST_PROXY` in `render.yaml` (it was `3` on Render in December 2026), push it and check again. When it is wrong, all visitors count as one person, and after 5 bookings in 10 minutes everyone has to wait.
 
 ## Later changes
 
