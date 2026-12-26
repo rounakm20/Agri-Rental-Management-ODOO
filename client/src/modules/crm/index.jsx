@@ -1,20 +1,14 @@
-import { Phone } from 'lucide-react';
-import { Card, Empty, Page } from '../../components/index.js';
-
-function Placeholder() {
-  return (
-    <Page title="Tickets">
-      <Card>
-        <Empty
-          title="CRM module"
-          text="This screen will be replaced by Part 2."
-        />
-      </Card>
-    </Page>
-  );
-}
+import { MessageSquare, Phone } from 'lucide-react';
+import { Messages } from './Messages.jsx';
+import { Tickets } from './Tickets.jsx';
 
 export default {
-  nav: [{ to: '/app/tickets', label: 'Tickets', icon: Phone, roles: ['owner', 'staff'] }],
-  routes: [{ path: '/app/tickets', element: <Placeholder />, roles: ['owner', 'staff'] }],
+  nav: [
+    { to: '/app/tickets', label: 'Tickets', icon: Phone, roles: ['owner', 'staff'] },
+    { to: '/app/messages', label: 'Messages', icon: MessageSquare, roles: ['owner', 'staff'] },
+  ],
+  routes: [
+    { path: '/app/tickets', element: <Tickets />, roles: ['owner', 'staff'] },
+    { path: '/app/messages', element: <Messages />, roles: ['owner', 'staff'] },
+  ],
 };

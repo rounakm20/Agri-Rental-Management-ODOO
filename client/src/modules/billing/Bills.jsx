@@ -1,0 +1,321 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { Copy, Send } from 'lucide-react';
+import {
+  Button,
+  Empty,
+  ErrorBox,
+  Input,
+  Loading,
+  Page,
+  Panel,
+  Select,
+  Table,
+  Tabs,
+  useToast,
+} from '../../components/index.js';
+import { api } from '../../lib/api.js';
+import { date, money, phone, todayISO } from '../../lib/format.js';
+import { useApi } from '../../lib/useApi.js';
+
+export function Bills() {
+  const toast = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [tab, setTab] = useState('due');
+  const [villageFilter, setVillageFilter] = useState(() => searchParams.get('village') || '');
+  const [selectedId, setSelectedId] = useState(null);
+
+  useEffect(() => {
+    const v = searchParams.get('village') || '';
+    if (v) setVillageFilter(v);
+  }, [searchParams]);
+
+  const query = useMemo(() => {
+    const sp = new URLSearchParams();
+    sp.set('status', tab);
+    if (villageFilter) sp.set('village', villageFilter);
+    return `/bills?${sp.toString()}`;
+  }, [tab, villageFilter]);
+
+  const allBillsApi = useApi('/bills');
+  const billsApi = useApi(query);
+  const detailApi = useApi(selectedId ? `/bills/${selectedId}` : null);
+
+  const villages = useMemo(() => {
+    const list = allBillsApi.data || [];
+    return [...new Set(list.map((b) => b.farmer?.village).filter(Boolean))].sort();
+  }, [allBillsApi.data]);
+
+  // Payment form
+  const [payAmount, setPayAmount] = useState('');
+  const [payMethod, setPayMethod] = useState('cash');
+  const [payDate, setPayDate] = useState(todayISO());
+  const [savingPay, setSavingPay] = useState(false);
+  const [reminding, setReminding] = useState(false);
+
+  const bill = detailApi.data;
+
+  const handleVillageChange = (value) => {
+    setVillageFilter(value);
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set('village', value);
+    else next.delete('village');
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleAddPayment = async (e) => {
+    e.preventDefault();
+    if (!bill) return;
+    const amt = Number(payAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      toast('Enter a valid payment amount', 'bad');
+      return;
+    }
+    if (amt > bill.due) {
+      toast(`Payment cannot be more than due amount (${money(bill.due)})`, 'bad');
+      return;
+    }
+
+    setSavingPay(true);
+    try {
+      await api('POST', `/bills/${bill.id}/payments`, {
+        amount: amt,
+        method: payMethod,
+        paid_on: payDate,
+      });
+      toast('Payment recorded');
+      setPayAmount('');
+      detailApi.reload();
+      billsApi.reload();
+      allBillsApi.reload();
+    } catch (err) {
+      toast(err.message || 'Could not save payment', 'bad');
+    } finally {
+      setSavingPay(false);
+    }
+  };
+
+  const handleRemind = async () => {
+    if (!bill) return;
+    setReminding(true);
+    try {
+      await api('POST', `/bills/${bill.id}/remind`);
+      toast('Reminder sent on WhatsApp');
+    } catch (err) {
+      toast(err.message || 'Could not send reminder', 'bad');
+    } finally {
+      setReminding(false);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    if (!bill) return;
+    const url = `${window.location.origin}/bill/${bill.public_token}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('Bill link copied');
+    } catch {
+      toast(`/bill/${bill.public_token}`);
+    }
+  };
+
+  const columns = [
+    { key: 'farmer', label: 'Farmer', render: (r) => <span className="font-medium text-ink">{r.farmer?.name}</span> },
+    { key: 'village', label: 'Village', render: (r) => r.farmer?.village || '—' },
+    { key: 'season', label: 'Season' },
+    { key: 'total', label: 'Total', align: 'right', render: (r) => money(r.total) },
+    { key: 'paid', label: 'Paid', align: 'right', render: (r) => money(r.paid) },
+    {
+      key: 'due',
+      label: 'Due',
+      align: 'right',
+      render: (r) => (
+        <span className={r.due > 0 ? 'font-semibold text-warn' : 'text-good'}>
+          {money(r.due)}
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <Page title="Bills">
+      <div className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: 'due', label: 'Due' },
+              { value: 'paid', label: 'Paid' },
+            ]}
+          />
+          <div className="w-full sm:w-56">
+            <select
+              aria-label="Filter by village"
+              value={villageFilter}
+              onChange={(e) => handleVillageChange(e.target.value)}
+              className="block min-h-11 w-full rounded-lg border border-line bg-card px-3 text-sm text-ink md:min-h-10"
+            >
+              <option value="">All villages</option>
+              {villages.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <Table
+          columns={columns}
+          rows={billsApi.data || []}
+          loading={billsApi.loading}
+          error={billsApi.error}
+          onRetry={billsApi.reload}
+          onRowClick={(row) => setSelectedId(row.id)}
+          empty={
+            <Empty
+              title={tab === 'due' ? 'No due bills' : 'No paid bills yet'}
+              text="Try switching tabs or clearing the village filter."
+            />
+          }
+        />
+      </div>
+
+      {/* Bill Detail Panel */}
+      <Panel
+        open={Boolean(selectedId)}
+        title={bill ? `Bill — ${bill.farmer?.name}` : 'Bill'}
+        onClose={() => {
+          setSelectedId(null);
+          setPayAmount('');
+        }}
+      >
+        {detailApi.loading ? <Loading /> : null}
+        {detailApi.error ? <ErrorBox error={detailApi.error} onRetry={detailApi.reload} /> : null}
+
+        {bill ? (
+          <div className="space-y-6">
+            <div className="rounded-lg border border-line bg-page p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-semibold text-ink">{bill.farmer?.name}</h3>
+                  <p className="text-sm text-muted">
+                    {bill.farmer?.village} · {phone(bill.farmer?.phone)}
+                  </p>
+                </div>
+                <span className="text-xs text-muted">{bill.season}</span>
+              </div>
+
+              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3 text-center">
+                <div>
+                  <p className="text-xs text-muted">Total</p>
+                  <p className="text-sm font-semibold tabular-nums text-ink">{money(bill.total)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted">Paid</p>
+                  <p className="text-sm font-semibold tabular-nums text-good">{money(bill.paid)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted">Due</p>
+                  <p className={`text-sm font-semibold tabular-nums ${bill.due > 0 ? 'text-warn' : 'text-good'}`}>
+                    {money(bill.due)}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {bill.due > 0 ? (
+                <Button loading={reminding} onClick={handleRemind}>
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                  Send reminder
+                </Button>
+              ) : null}
+              <Button onClick={handleCopyLink}>
+                <Copy className="h-4 w-4" aria-hidden="true" />
+                Copy bill link
+              </Button>
+            </div>
+
+            {/* Jobs */}
+            <div className="space-y-2">
+              <h4 className="text-sm font-semibold text-ink">Jobs</h4>
+              <div className="divide-y divide-line rounded-lg border border-line bg-card">
+                {(bill.items || []).map((item) => (
+                  <div key={item.id} className="flex items-start justify-between gap-3 px-4 py-3 text-sm">
+                    <div>
+                      <p className="font-medium text-ink">{item.label}</p>
+                      <p className="text-xs text-muted">
+                        {date(item.date)} · {item.quantity} {item.unit} × {money(item.price)}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-medium tabular-nums text-ink">
+                      {money(item.amount)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Payments */}
+            <div className="space-y-2">
+              <h4 className="text-sm font-semibold text-ink">Payments</h4>
+              {bill.payments?.length ? (
+                <div className="divide-y divide-line rounded-lg border border-line bg-card">
+                  {bill.payments.map((p) => (
+                    <div key={p.id} className="flex items-center justify-between px-4 py-3 text-sm">
+                      <div>
+                        <p className="font-medium uppercase text-ink">{p.method}</p>
+                        <p className="text-xs text-muted">{date(p.paid_on)}</p>
+                      </div>
+                      <span className="font-medium tabular-nums text-good">{money(p.amount)}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted">No payments recorded yet.</p>
+              )}
+            </div>
+
+            {/* Add Payment */}
+            {bill.due > 0 ? (
+              <form onSubmit={handleAddPayment} className="space-y-3 border-t border-line pt-4">
+                <h4 className="text-sm font-semibold text-ink">Add payment</h4>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input
+                    label="Amount (₹)"
+                    type="number"
+                    min="1"
+                    max={bill.due}
+                    value={payAmount}
+                    onChange={(e) => setPayAmount(e.target.value)}
+                    placeholder={`Max ${bill.due}`}
+                  />
+                  <Select
+                    label="Method"
+                    value={payMethod}
+                    onChange={(e) => setPayMethod(e.target.value)}
+                    options={[
+                      { value: 'cash', label: 'Cash' },
+                      { value: 'upi', label: 'UPI' },
+                    ]}
+                  />
+                </div>
+                <Input
+                  label="Date"
+                  type="date"
+                  value={payDate}
+                  onChange={(e) => setPayDate(e.target.value)}
+                />
+                <Button kind="main" type="submit" loading={savingPay} className="w-full">
+                  Record payment
+                </Button>
+              </form>
+            ) : null}
+          </div>
+        ) : null}
+      </Panel>
+    </Page>
+  );
+}

@@ -1,0 +1,503 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { Plus, Search } from 'lucide-react';
+import {
+  Button,
+  Empty,
+  ErrorBox,
+  Input,
+  Loading,
+  Page,
+  Panel,
+  Select,
+  Status,
+  Table,
+  Tabs,
+  TextArea,
+  useToast,
+} from '../../components/index.js';
+import { api } from '../../lib/api.js';
+import { cleanPhone, date, dateTime, money, phone, todayISO } from '../../lib/format.js';
+import { useApi } from '../../lib/useApi.js';
+
+function addDays(base, days) {
+  const [y, m, d] = base.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+const SOURCE_OPTIONS = [
+  { value: 'call', label: 'Call' },
+  { value: 'missed_call', label: 'Missed call' },
+];
+
+const REASON_OPTIONS = [
+  { value: 'booking', label: 'Booking' },
+  { value: 'payment', label: 'Payment' },
+  { value: 'complaint', label: 'Complaint' },
+];
+
+const SOURCE_LABELS = {
+  call: 'Call',
+  missed_call: 'Missed call',
+  whatsapp: 'WhatsApp',
+  website: 'Website',
+};
+
+export function Tickets() {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const [tab, setTab] = useState('due');
+  const [search, setSearch] = useState('');
+  const [addOpen, setAddOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState(() => {
+    const id = Number(searchParams.get('ticket'));
+    return Number.isFinite(id) && id > 0 ? id : null;
+  });
+
+  // Sync query param ?ticket=ID when bell navigates
+  useEffect(() => {
+    const id = Number(searchParams.get('ticket'));
+    if (Number.isFinite(id) && id > 0) {
+      setSelectedId(id);
+    }
+  }, [searchParams]);
+
+  const query = useMemo(() => {
+    const sp = new URLSearchParams();
+    sp.set('status', tab);
+    if (search.trim()) sp.set('search', search.trim());
+    return `/tickets?${sp.toString()}`;
+  }, [tab, search]);
+
+  const ticketsApi = useApi(query);
+
+  // Add call form state
+  const [callPhone, setCallPhone] = useState('');
+  const [callSource, setCallSource] = useState('call');
+  const [callReason, setCallReason] = useState('booking');
+  const [callName, setCallName] = useState('');
+  const [callNote, setCallNote] = useState('');
+  const [farmerLookup, setFarmerLookup] = useState({ loading: false, checked: false, farmer: null });
+  const [savingCall, setSavingCall] = useState(false);
+
+  // Lookup farmer at 10 digits
+  useEffect(() => {
+    const digits = cleanPhone(callPhone);
+    if (digits.length !== 10) {
+      setFarmerLookup({ loading: false, checked: false, farmer: null });
+      return undefined;
+    }
+
+    let cancelled = false;
+    setFarmerLookup({ loading: true, checked: false, farmer: null });
+    api('GET', `/farmers?phone=${digits}`)
+      .then((farmer) => {
+        if (cancelled) return;
+        setFarmerLookup({ loading: false, checked: true, farmer });
+        if (farmer?.name) setCallName(farmer.name);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setFarmerLookup({ loading: false, checked: false, farmer: null });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [callPhone]);
+
+  const resetCallForm = () => {
+    setCallPhone('');
+    setCallSource('call');
+    setCallReason('booking');
+    setCallName('');
+    setCallNote('');
+    setFarmerLookup({ loading: false, checked: false, farmer: null });
+  };
+
+  const handleSaveCall = async (e) => {
+    e.preventDefault();
+    const digits = cleanPhone(callPhone);
+    if (digits.length !== 10) {
+      toast('Enter a 10-digit phone number', 'bad');
+      return;
+    }
+    if (callSource !== 'missed_call' && !farmerLookup.farmer && !callName.trim()) {
+      toast('Enter caller name for a new customer', 'bad');
+      return;
+    }
+
+    setSavingCall(true);
+    try {
+      await api('POST', '/tickets', {
+        phone: digits,
+        name: callName.trim(),
+        reason: callReason,
+        source: callSource,
+        note: callNote.trim(),
+      });
+      toast('Call saved');
+      setAddOpen(false);
+      resetCallForm();
+      ticketsApi.reload();
+    } catch (err) {
+      toast(err.message || 'Could not save call', 'bad');
+    } finally {
+      setSavingCall(false);
+    }
+  };
+
+  // Ticket detail state
+  const detailApi = useApi(selectedId ? `/tickets/${selectedId}` : null);
+  const [noteText, setNoteText] = useState('');
+  const [noteNext, setNoteNext] = useState('follow_up');
+  const [followUpOn, setFollowUpOn] = useState(() => addDays(todayISO(), 3));
+  const [savingNote, setSavingNote] = useState(false);
+
+  const closeDetail = () => {
+    setSelectedId(null);
+    setNoteText('');
+    setNoteNext('follow_up');
+    setFollowUpOn(addDays(todayISO(), 3));
+    if (searchParams.has('ticket')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('ticket');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  const handleAddNote = async (e) => {
+    e.preventDefault();
+    if (!selectedId) return;
+    if (!noteText.trim()) {
+      toast('Write a note first', 'bad');
+      return;
+    }
+
+    setSavingNote(true);
+    try {
+      await api('POST', `/tickets/${selectedId}/notes`, {
+        note: noteText.trim(),
+        next: noteNext,
+        follow_up_on: noteNext === 'follow_up' ? followUpOn : null,
+      });
+      toast(noteNext === 'close' ? 'Ticket closed' : 'Note saved');
+      setNoteText('');
+      detailApi.reload();
+      ticketsApi.reload();
+    } catch (err) {
+      toast(err.message || 'Could not save note', 'bad');
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const columns = [
+    { key: 'name', label: 'Name', render: (row) => <span className="font-medium text-ink">{row.name}</span> },
+    { key: 'phone', label: 'Phone', render: (row) => <span className="tabular-nums">{phone(row.phone)}</span> },
+    {
+      key: 'customer',
+      label: 'Customer',
+      render: (row) => (
+        <span className="inline-flex items-center rounded border border-line bg-page px-2 py-0.5 text-xs font-medium text-ink">
+          {row.existing_customer ? 'Existing' : 'New'}
+        </span>
+      ),
+    },
+    {
+      key: 'reason',
+      label: 'Reason',
+      render: (row) => <span className="capitalize">{row.reason}</span>,
+    },
+    {
+      key: 'source',
+      label: 'Source',
+      render: (row) => SOURCE_LABELS[row.source] || row.source,
+    },
+    {
+      key: 'follow_up_on',
+      label: 'Follow-up',
+      render: (row) => (row.follow_up_on ? date(row.follow_up_on) : '—'),
+    },
+    {
+      key: 'last_note',
+      label: 'Last note',
+      render: (row) => <span className="line-clamp-1 max-w-xs text-muted">{row.last_note || '—'}</span>,
+    },
+  ];
+
+  const ticket = detailApi.data;
+
+  return (
+    <Page
+      title="Tickets"
+      actions={
+        <Button kind="main" onClick={() => setAddOpen(true)}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Add call
+        </Button>
+      }
+    >
+      <div className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: 'due', label: 'Due now' },
+              { value: 'open', label: 'Open' },
+              { value: 'closed', label: 'Closed' },
+            ]}
+          />
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name or phone..."
+              aria-label="Search tickets by name or phone"
+              className="block min-h-11 w-full rounded-lg border border-line bg-card py-2 pl-9 pr-3 text-sm text-ink placeholder:text-muted/70 md:min-h-10"
+            />
+          </div>
+        </div>
+
+        <Table
+          columns={columns}
+          rows={ticketsApi.data || []}
+          loading={ticketsApi.loading}
+          error={ticketsApi.error}
+          onRetry={ticketsApi.reload}
+          onRowClick={(row) => setSelectedId(row.id)}
+          empty={
+            <Empty
+              title="No tickets in this view"
+              text="Add a new call or switch tabs to see other tickets."
+            />
+          }
+        />
+      </div>
+
+      {/* Add Call Panel */}
+      <Panel
+        open={addOpen}
+        title="Add call"
+        onClose={() => {
+          setAddOpen(false);
+          resetCallForm();
+        }}
+      >
+        <form onSubmit={handleSaveCall} className="space-y-4">
+          <Input
+            label="Phone number (10 digits)"
+            inputMode="numeric"
+            placeholder="9826100011"
+            value={callPhone}
+            onChange={(e) => setCallPhone(cleanPhone(e.target.value))}
+            hint="Enter 10 digits to check existing customers."
+          />
+
+          {farmerLookup.loading ? <p className="text-sm text-muted">Checking customer...</p> : null}
+
+          {farmerLookup.checked && farmerLookup.farmer ? (
+            <div className="space-y-2 rounded-lg border border-brand bg-page p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-brand">
+                  Existing customer
+                </span>
+                <span className="text-xs text-muted">{farmerLookup.farmer.village}</span>
+              </div>
+              <p className="text-sm font-semibold text-ink">{farmerLookup.farmer.name}</p>
+              <div className="grid gap-1 text-xs text-muted">
+                <p>
+                  Saved fields:{' '}
+                  {farmerLookup.farmer.fields?.length
+                    ? farmerLookup.farmer.fields.map((f) => `${f.name} (${f.acres} ac)`).join(', ')
+                    : 'None'}
+                </p>
+                <p>
+                  Last booking:{' '}
+                  {farmerLookup.farmer.last_booking
+                    ? `${farmerLookup.farmer.last_booking.booking_no} · ${farmerLookup.farmer.last_booking.service}`
+                    : 'None'}
+                </p>
+                <p className="tabular-nums">
+                  Pending payment: <strong className="text-ink">{money(farmerLookup.farmer.pending_amount)}</strong>
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          {farmerLookup.checked && !farmerLookup.farmer ? (
+            <div className="rounded-lg border border-line bg-page px-4 py-3">
+              <span className="text-xs font-semibold uppercase tracking-wide text-warn">
+                New customer
+              </span>
+              <p className="mt-0.5 text-xs text-muted">
+                {callSource === 'missed_call'
+                  ? 'Phone number alone is enough for a missed call.'
+                  : 'Enter the caller name below.'}
+              </p>
+            </div>
+          ) : null}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              label="Source"
+              value={callSource}
+              onChange={(e) => setCallSource(e.target.value)}
+              options={SOURCE_OPTIONS}
+            />
+            <Select
+              label="Reason"
+              value={callReason}
+              onChange={(e) => setCallReason(e.target.value)}
+              options={REASON_OPTIONS}
+            />
+          </div>
+
+          {!farmerLookup.farmer ? (
+            <Input
+              label={callSource === 'missed_call' ? 'Name (optional)' : 'Caller name'}
+              placeholder="Enter full name"
+              value={callName}
+              onChange={(e) => setCallName(e.target.value)}
+            />
+          ) : null}
+
+          <TextArea
+            label={callSource === 'missed_call' ? 'Note (optional)' : 'Note'}
+            placeholder="What did the farmer ask about?"
+            value={callNote}
+            onChange={(e) => setCallNote(e.target.value)}
+          />
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              onClick={() => {
+                setAddOpen(false);
+                resetCallForm();
+              }}
+            >
+              Cancel
+            </Button>
+            <Button kind="main" type="submit" loading={savingCall}>
+              Save call
+            </Button>
+          </div>
+        </form>
+      </Panel>
+
+      {/* Ticket Detail Panel */}
+      <Panel open={Boolean(selectedId)} title={ticket ? `Ticket #${ticket.id}` : 'Ticket'} onClose={closeDetail}>
+        {detailApi.loading ? <Loading /> : null}
+        {detailApi.error ? <ErrorBox error={detailApi.error} onRetry={detailApi.reload} /> : null}
+
+        {ticket ? (
+          <div className="space-y-6">
+            <div className="space-y-2 rounded-lg border border-line bg-page p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-semibold text-ink">{ticket.name}</h3>
+                  <p className="text-sm tabular-nums text-muted">{phone(ticket.phone)}</p>
+                </div>
+                <Status value={ticket.status} />
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1 text-xs text-muted">
+                <span className="rounded border border-line bg-card px-2 py-0.5 text-ink">
+                  {ticket.existing_customer ? 'Existing customer' : 'New customer'}
+                </span>
+                <span className="rounded border border-line bg-card px-2 py-0.5 capitalize text-ink">
+                  {ticket.reason}
+                </span>
+                <span className="rounded border border-line bg-card px-2 py-0.5 text-ink">
+                  {SOURCE_LABELS[ticket.source] || ticket.source}
+                </span>
+              </div>
+              {ticket.follow_up_on ? (
+                <p className="pt-1 text-xs text-muted">
+                  Next follow-up: <span className="font-medium text-ink">{date(ticket.follow_up_on)}</span>
+                </p>
+              ) : null}
+            </div>
+
+            <div>
+              <Button
+                className="w-full"
+                onClick={() => navigate(`/app/bookings?new=1&ticket=${ticket.id}&phone=${ticket.phone}`)}
+              >
+                Make booking
+              </Button>
+            </div>
+
+            <div className="space-y-3">
+              <h4 className="text-sm font-semibold text-ink">Notes history</h4>
+              {ticket.notes?.length ? (
+                <div className="space-y-2">
+                  {ticket.notes.map((n) => (
+                    <div key={n.id} className="rounded-lg border border-line bg-card p-3">
+                      <p className="text-sm text-ink">{n.note}</p>
+                      <p className="mt-1 text-xs text-muted">{dateTime(n.created_at)}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted">No notes yet.</p>
+              )}
+            </div>
+
+            <form onSubmit={handleAddNote} className="space-y-4 border-t border-line pt-4">
+              <h4 className="text-sm font-semibold text-ink">Add note</h4>
+              <TextArea
+                label="Note"
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                placeholder="Write summary of the call or update..."
+              />
+
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-card px-3 py-2.5 text-sm">
+                  <input
+                    type="radio"
+                    name="noteNext"
+                    value="follow_up"
+                    checked={noteNext === 'follow_up'}
+                    onChange={() => setNoteNext('follow_up')}
+                    className="accent-brand"
+                  />
+                  <span>Follow up again</span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-card px-3 py-2.5 text-sm">
+                  <input
+                    type="radio"
+                    name="noteNext"
+                    value="close"
+                    checked={noteNext === 'close'}
+                    onChange={() => setNoteNext('close')}
+                    className="accent-brand"
+                  />
+                  <span>Close ticket</span>
+                </label>
+              </div>
+
+              {noteNext === 'follow_up' ? (
+                <Input
+                  label="Follow-up date"
+                  type="date"
+                  value={followUpOn}
+                  onChange={(e) => setFollowUpOn(e.target.value)}
+                />
+              ) : null}
+
+              <Button kind="main" type="submit" loading={savingNote} className="w-full">
+                {noteNext === 'close' ? 'Save note & close' : 'Save note'}
+              </Button>
+            </form>
+          </div>
+        ) : null}
+      </Panel>
+    </Page>
+  );
+}
