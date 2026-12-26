@@ -11,6 +11,8 @@ Built so far:
 - Small tools for owner and staff: `GET /api/tools`, `POST /api/tool-rentals`, `POST /api/tool-rentals/:id/return`, `POST /api/tools/:id/fixed`
 - Repairs for owner and staff: `GET /api/repairs`, `POST /api/repairs/:id/fix`, `GET /api/service-due`, `POST /api/service-done`, `GET /api/spare-parts`, `PATCH /api/spare-parts/:id`
 - Breakdowns and diesel, for operators too: `POST /api/breakdowns`, `POST /api/diesel`
+- Insights for owner and staff: `GET /api/insights?days=`
+- Owner only: `GET /api/dashboard?period=`, `/api/users`, `/api/services`, `/api/land-units`, `POST /api/expenses`
 - Operator's own jobs: `GET /api/my-jobs?date=`, `POST /api/jobs/:booking_id/start`, `/finish` (with a photo) and `/confirm`
 - Staff settle a complaint: `POST /api/jobs/:booking_id/resolve`
 - Bills for owner and staff: `GET /api/bills?status=&village=`, `GET /api/bills/:id`, `POST /api/bills/:id/payments`
@@ -42,7 +44,7 @@ In `client/.env` keep `VITE_USE_MOCK=true` and switch on the parts you want. All
 
 With both on, the staff Bookings page shows the saved bookings, and staff can confirm or cancel them. Confirming puts a booking at the end of the queue for its machine. The Schedule page then gives it the machines, an operator and a time.
 
-The operator then sees the job on My Jobs, and the finished work goes to the Bills page. Messages, Insights and Dashboard still show demo data.
+The operator then sees the job on My Jobs, and the finished work goes to the Bills page. Only Messages still shows demo data.
 
 A booking also has `contact_name`, `village` and `note`, which are not in the API contract. They hold what the farmer typed on the form.
 
@@ -97,6 +99,14 @@ A tool that comes back with "Broken" in its condition stays aside until staff pr
 `services/breakdown.js` does this in one transaction: save the repair, take the machine's coming jobs off the board, put those bookings back in the queue at their old place, and block the machine until the end of tomorrow. A job that is running stays, so the operator can finish it with the meter reading. Staff get a follow-up due today for each farmer, because WhatsApp messages are not built yet. "Mark fixed" frees the machine at once.
 
 Service counts engine hours from the first job, for tractors and the harvester. The hours between services in `db/seedParts.js` are examples. Spare parts start at 0 in stock, so fill in the real count.
+
+## Insights, dashboard and settings
+
+- Insights count only work that was really started, not jobs that are still a plan. In 30 days, 240 hours or more is overused and under 60 is idle, and other periods are in proportion.
+- The income of a job goes to its drill, harvester or reaper, and to the tractor for rotavator work. Small tools are in the total income but not in the list of machines. Cost is diesel, repairs and expenses. Pending is all unpaid money, also from before the chosen period.
+- Adding an operator in Settings also puts them on the schedule board. An operator who still has jobs cannot be deactivated.
+- A new PIN logs that person out everywhere. Farmers are not in the user list, so their PIN cannot be reset yet.
+- A new price is used for new bookings only.
 
 ## No double booking
 

@@ -112,6 +112,7 @@ CREATE TABLE IF NOT EXISTS resources (
 
 -- user_id is the login of an operator. current_meter is the engine meter of a machine.
 ALTER TABLE resources ADD COLUMN IF NOT EXISTS user_id int UNIQUE REFERENCES users;
+ALTER TABLE resources ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true;
 ALTER TABLE resources ADD COLUMN IF NOT EXISTS current_meter numeric CHECK (current_meter >= 0);
 
 -- What a service needs, one of each. Small tools need nothing here.

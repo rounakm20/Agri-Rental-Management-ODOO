@@ -32,7 +32,7 @@ async function reserve(db, { resourceIds, bookingId = null, kind, note = '', sta
 
 // Always in the order of the ids, so two requests never wait for each other forever
 const lockResources = async (db, ids) =>
-  (await db.query('SELECT id, type FROM resources WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE', [ids])).rows;
+  (await db.query('SELECT id, type FROM resources WHERE id = ANY($1::int[]) AND active ORDER BY id FOR UPDATE', [ids])).rows;
 
 // Gives a confirmed booking its machines, operator and time. With move: true it
 // changes a scheduled one, and if the new time clashes the old one stays.

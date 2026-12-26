@@ -15,9 +15,11 @@ import {
   TextArea,
   useToast,
 } from '../../components/index.js';
-import { api } from '../../lib/api.js';
+import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { cleanPhone, date as formatDate, money, phone as formatPhone, todayISO } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
+
+const REAL = { real: REAL_STAFF_BOOKINGS };
 
 const ROLE_OPTIONS = [
   { value: 'owner', label: 'Owner' },
@@ -34,7 +36,7 @@ const EXPENSE_KINDS = [
 
 function UsersTab() {
   const toast = useToast();
-  const usersApi = useApi('/users');
+  const usersApi = useApi('/users', REAL);
   const [panelOpen, setPanelOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ name: '', phone: '', role: 'staff', pin: '' });
@@ -74,7 +76,7 @@ function UsersTab() {
       if (editing) {
         const body = { name: form.name.trim(), phone: cleaned, role: form.role };
         if (form.pin.trim()) body.pin = form.pin.trim();
-        await api('PATCH', `/users/${editing.id}`, body);
+        await api('PATCH', `/users/${editing.id}`, body, REAL);
         toast('User updated');
       } else {
         await api('POST', '/users', {
@@ -83,7 +85,7 @@ function UsersTab() {
           role: form.role,
           pin: form.pin.trim(),
           active: true,
-        });
+        }, REAL);
         toast('User added');
       }
       setPanelOpen(false);
@@ -98,7 +100,7 @@ function UsersTab() {
   const toggleActive = async (user) => {
     setTogglingId(user.id);
     try {
-      await api('PATCH', `/users/${user.id}`, { active: !user.active });
+      await api('PATCH', `/users/${user.id}`, { active: !user.active }, REAL);
       toast(user.active ? 'User deactivated' : 'User activated');
       await usersApi.reload();
     } catch (err) {
@@ -218,7 +220,7 @@ function UsersTab() {
 
 function PricesTab() {
   const toast = useToast();
-  const servicesApi = useApi('/services');
+  const servicesApi = useApi('/services', REAL);
   const [drafts, setDrafts] = useState({});
   const [savingId, setSavingId] = useState(null);
 
@@ -231,7 +233,7 @@ function PricesTab() {
     }
     setSavingId(service.id);
     try {
-      await api('PATCH', `/services/${service.id}`, { price });
+      await api('PATCH', `/services/${service.id}`, { price }, REAL);
       toast(`${service.name} updated`);
       await servicesApi.reload();
     } catch (err) {
@@ -296,7 +298,7 @@ function PricesTab() {
 
 function LandUnitsTab() {
   const toast = useToast();
-  const unitsApi = useApi('/land-units');
+  const unitsApi = useApi('/land-units', REAL);
   const [panelOpen, setPanelOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [form, setForm] = useState({ district: '', unit: '', acres_per_unit: '' });
@@ -339,7 +341,7 @@ function LandUnitsTab() {
         district: form.district.trim(),
         unit: form.unit.trim().toLowerCase(),
         acres_per_unit: acres,
-      });
+      }, REAL);
       toast('Land unit saved');
       setPanelOpen(false);
       await unitsApi.reload();
@@ -356,7 +358,9 @@ function LandUnitsTab() {
     try {
       await api(
         'DELETE',
-        `/land-units/${encodeURIComponent(row.district)}/${encodeURIComponent(row.unit)}`
+        `/land-units/${encodeURIComponent(row.district)}/${encodeURIComponent(row.unit)}`,
+        undefined,
+        REAL
       );
       toast('Land unit deleted');
       setConfirmKey(null);
@@ -485,7 +489,7 @@ function LandUnitsTab() {
 
 function ExpensesTab() {
   const toast = useToast();
-  const resourcesApi = useApi('/resources');
+  const resourcesApi = useApi('/resources', REAL);
   const [form, setForm] = useState({
     resource_id: '',
     kind: 'emi',
@@ -519,7 +523,7 @@ function ExpensesTab() {
         amount,
         spent_on: form.spent_on,
         note: form.note.trim(),
-      });
+      }, REAL);
       const machineLabel =
         machineOptions.find((m) => m.value === activeResourceId)?.label || activeResourceId;
       setAdded((prev) => [
@@ -575,6 +579,7 @@ function ExpensesTab() {
               <Input
                 label="Date"
                 type="date"
+                max={todayISO()}
                 value={form.spent_on}
                 onChange={(e) => setForm((p) => ({ ...p, spent_on: e.target.value }))}
               />

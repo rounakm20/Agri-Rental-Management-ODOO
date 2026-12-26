@@ -10,8 +10,10 @@ import { myBillRoutes } from './routes/myBills.js';
 import { myBookingRoutes } from './routes/myBookings.js';
 import { publicRoutes } from './routes/public.js';
 import { repairRoutes } from './routes/repairs.js';
+import { reportRoutes } from './routes/reports.js';
 import { scheduleRoutes } from './routes/schedule.js';
 import { photoFolder } from './services/photos.js';
+import { settingsRoutes } from './routes/settings.js';
 import { toolRoutes } from './routes/tools.js';
 import { UserError } from './services/userError.js';
 
@@ -31,6 +33,8 @@ export function createApp(pool, extraRoutes) {
   app.use('/api', jobRoutes(pool));
   app.use('/api', toolRoutes(pool));
   app.use('/api', repairRoutes(pool));
+  app.use('/api', reportRoutes(pool));
+  app.use('/api', settingsRoutes(pool));
   if (extraRoutes) app.use('/api', extraRoutes);
 
   // Job photos are for the team, not for farmers or visitors

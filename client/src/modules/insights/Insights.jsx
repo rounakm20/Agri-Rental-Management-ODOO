@@ -19,7 +19,10 @@ import {
   Table,
   Tabs,
 } from '../../components/index.js';
+import { REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { useApi } from '../../lib/useApi.js';
+
+const REAL = { real: REAL_STAFF_BOOKINGS };
 
 const TYPE_LABELS = {
   tractor: 'Tractor',
@@ -33,7 +36,7 @@ export function Insights() {
   const [days, setDays] = useState('30');
   const [typeFilter, setTypeFilter] = useState('');
 
-  const { data, loading, error, reload } = useApi(`/insights?days=${days}`);
+  const { data, loading, error, reload } = useApi(`/insights?days=${days}`, REAL);
 
   const types = useMemo(() => {
     const list = data || [];

@@ -47,7 +47,7 @@ export function scheduleRoutes(pool) {
   };
 
   router.get('/resources', staff, async (req, res) => {
-    const { rows } = await pool.query('SELECT id, name, type FROM resources ORDER BY id');
+    const { rows } = await pool.query('SELECT id, name, type FROM resources WHERE active ORDER BY id');
     res.json(rows);
   });
 
@@ -89,7 +89,7 @@ export function scheduleRoutes(pool) {
                  WHERE used.resource_id = res.id AND used.kind = 'job'
                    AND used.ends_at <= now() AND used.starts_at > now() - interval '30 days') AS hours_used
          FROM resources res
-         WHERE NOT EXISTS (
+         WHERE res.active AND NOT EXISTS (
            SELECT 1 FROM schedule busy
            WHERE busy.resource_id = res.id
              AND busy.booking_id IS DISTINCT FROM coalesce($4::int, 0)

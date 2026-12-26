@@ -22,8 +22,11 @@ import {
   Table,
   Tabs,
 } from '../../components/index.js';
+import { REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { money } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
+
+const REAL = { real: REAL_STAFF_BOOKINGS };
 
 function downloadCSV(period, data) {
   if (!data) return;
@@ -48,7 +51,7 @@ function downloadCSV(period, data) {
 export function Dashboard() {
   const navigate = useNavigate();
   const [period, setPeriod] = useState('season');
-  const { data, loading, error, reload } = useApi(`/dashboard?period=${period}`);
+  const { data, loading, error, reload } = useApi(`/dashboard?period=${period}`, REAL);
 
   const machineCols = [
     { key: 'name', label: 'Machine', render: (r) => <span className="font-medium text-ink">{r.name}</span> },
@@ -60,7 +63,9 @@ export function Dashboard() {
       label: 'Net',
       align: 'right',
       render: (r) => (
-        <span className="font-medium text-good">{money((r.income || 0) - (r.cost || 0))}</span>
+        <span className={`font-medium ${r.income < r.cost ? 'text-bad' : 'text-good'}`}>
+          {money((r.income || 0) - (r.cost || 0))}
+        </span>
       ),
     },
   ];
