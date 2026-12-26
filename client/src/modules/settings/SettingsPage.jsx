@@ -1,0 +1,638 @@
+import { useState } from 'react';
+import {
+  Button,
+  Card,
+  Empty,
+  ErrorBox,
+  Input,
+  Loading,
+  Page,
+  Panel,
+  Select,
+  Status,
+  Table,
+  Tabs,
+  TextArea,
+  useToast,
+} from '../../components/index.js';
+import { api } from '../../lib/api.js';
+import { cleanPhone, date as formatDate, money, phone as formatPhone, todayISO } from '../../lib/format.js';
+import { useApi } from '../../lib/useApi.js';
+
+const ROLE_OPTIONS = [
+  { value: 'owner', label: 'Owner' },
+  { value: 'staff', label: 'Staff' },
+  { value: 'operator', label: 'Operator' },
+];
+
+const EXPENSE_KINDS = [
+  { value: 'emi', label: 'EMI' },
+  { value: 'wages', label: 'Wages' },
+  { value: 'repair', label: 'Repair' },
+  { value: 'other', label: 'Other' },
+];
+
+function UsersTab() {
+  const toast = useToast();
+  const usersApi = useApi('/users');
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState({ name: '', phone: '', role: 'staff', pin: '' });
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
+
+  const openAdd = () => {
+    setEditing(null);
+    setForm({ name: '', phone: '', role: 'staff', pin: '' });
+    setError(null);
+    setPanelOpen(true);
+  };
+
+  const openEdit = (user) => {
+    setEditing(user);
+    setForm({ name: user.name, phone: user.phone, role: user.role, pin: '' });
+    setError(null);
+    setPanelOpen(true);
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    const cleaned = cleanPhone(form.phone);
+    if (!form.name.trim()) return setError('Name is required.');
+    if (!/^\d{10}$/.test(cleaned)) return setError('Enter a 10-digit phone number.');
+    if (!editing && !/^\d{4,6}$/.test(form.pin.trim())) {
+      return setError('Enter a 4 to 6 digit PIN.');
+    }
+    if (editing && form.pin.trim() && !/^\d{4,6}$/.test(form.pin.trim())) {
+      return setError('PIN must be 4 to 6 digits.');
+    }
+
+    setSaving(true);
+    setError(null);
+    try {
+      if (editing) {
+        const body = { name: form.name.trim(), phone: cleaned, role: form.role };
+        if (form.pin.trim()) body.pin = form.pin.trim();
+        await api('PATCH', `/users/${editing.id}`, body);
+        toast('User updated');
+      } else {
+        await api('POST', '/users', {
+          name: form.name.trim(),
+          phone: cleaned,
+          role: form.role,
+          pin: form.pin.trim(),
+          active: true,
+        });
+        toast('User added');
+      }
+      setPanelOpen(false);
+      await usersApi.reload();
+    } catch (err) {
+      setError(err?.message || 'Could not save user');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleActive = async (user) => {
+    setTogglingId(user.id);
+    try {
+      await api('PATCH', `/users/${user.id}`, { active: !user.active });
+      toast(user.active ? 'User deactivated' : 'User activated');
+      await usersApi.reload();
+    } catch (err) {
+      toast(err?.message || 'Could not update user', 'bad');
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
+  const columns = [
+    { key: 'name', label: 'Name' },
+    {
+      key: 'phone',
+      label: 'Phone',
+      render: (row) => <span className="tabular-nums">{formatPhone(row.phone)}</span>,
+    },
+    {
+      key: 'role',
+      label: 'Role',
+      render: (row) => <span className="capitalize">{row.role}</span>,
+    },
+    {
+      key: 'active',
+      label: 'Status',
+      render: (row) => <Status value={row.active ? 'active' : 'inactive'} />,
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      align: 'right',
+      render: (row) => (
+        <div className="flex justify-end gap-2">
+          <Button kind="plain" onClick={() => openEdit(row)}>
+            Edit / PIN
+          </Button>
+          <Button
+            kind={row.active ? 'danger' : 'plain'}
+            loading={togglingId === row.id}
+            onClick={() => toggleActive(row)}
+          >
+            {row.active ? 'Deactivate' : 'Activate'}
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <Card
+      title="Users"
+      actions={
+        <Button kind="main" onClick={openAdd}>
+          Add user
+        </Button>
+      }
+    >
+      <Table
+        columns={columns}
+        rows={usersApi.data || []}
+        loading={usersApi.loading}
+        error={usersApi.error}
+        onRetry={usersApi.reload}
+        empty={
+          <Empty
+            title="No users yet"
+            text="Add staff or operators so they can log in with phone and PIN."
+            action={
+              <Button kind="main" onClick={openAdd}>
+                Add user
+              </Button>
+            }
+          />
+        }
+      />
+
+      <Panel
+        open={panelOpen}
+        title={editing ? `Edit ${editing.name}` : 'Add user'}
+        onClose={() => setPanelOpen(false)}
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          <Input
+            label="Name"
+            value={form.name}
+            onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+          />
+          <Input
+            label="Phone (10 digits)"
+            type="tel"
+            inputMode="numeric"
+            value={form.phone}
+            onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+          />
+          <Select
+            label="Role"
+            options={ROLE_OPTIONS}
+            value={form.role}
+            onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
+          />
+          <Input
+            label={editing ? 'New PIN (optional)' : 'PIN'}
+            type="password"
+            inputMode="numeric"
+            hint={editing ? 'Leave blank to keep the current PIN.' : '4 to 6 digits.'}
+            value={form.pin}
+            onChange={(e) => setForm((p) => ({ ...p, pin: e.target.value }))}
+          />
+          {error ? <ErrorBox error={error} /> : null}
+          <Button kind="main" type="submit" loading={saving} className="w-full">
+            Save
+          </Button>
+        </form>
+      </Panel>
+    </Card>
+  );
+}
+
+function PricesTab() {
+  const toast = useToast();
+  const servicesApi = useApi('/services');
+  const [drafts, setDrafts] = useState({});
+  const [savingId, setSavingId] = useState(null);
+
+  const savePrice = async (service) => {
+    const raw = drafts[service.id] ?? String(service.price);
+    const price = Number(raw);
+    if (!Number.isFinite(price) || price <= 0) {
+      toast('Enter a price more than 0', 'bad');
+      return;
+    }
+    setSavingId(service.id);
+    try {
+      await api('PATCH', `/services/${service.id}`, { price });
+      toast(`${service.name} updated`);
+      await servicesApi.reload();
+    } catch (err) {
+      toast(err?.message || 'Could not update price', 'bad');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  if (servicesApi.loading) return <Loading />;
+  if (servicesApi.error) {
+    return <ErrorBox error={servicesApi.error} onRetry={servicesApi.reload} />;
+  }
+
+  const services = servicesApi.data || [];
+
+  return (
+    <Card title="Prices">
+      {services.length === 0 ? (
+        <Empty title="No services found" text="Services appear here once configured." />
+      ) : (
+        <div className="divide-y divide-line">
+          {services.map((service) => (
+            <div
+              key={service.id}
+              className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-end sm:justify-between"
+            >
+              <div>
+                <h3 className="text-base font-semibold text-ink">{service.name}</h3>
+                <p className="text-sm text-muted">
+                  Current: {money(service.price)} per {service.price_per}
+                </p>
+              </div>
+              <div className="flex items-end gap-2">
+                <div className="w-36">
+                  <Input
+                    label={`Price (₹ / ${service.price_per})`}
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={drafts[service.id] ?? String(service.price)}
+                    onChange={(e) =>
+                      setDrafts((prev) => ({ ...prev, [service.id]: e.target.value }))
+                    }
+                  />
+                </div>
+                <Button
+                  kind="plain"
+                  loading={savingId === service.id}
+                  onClick={() => savePrice(service)}
+                >
+                  Save
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function LandUnitsTab() {
+  const toast = useToast();
+  const unitsApi = useApi('/land-units');
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [form, setForm] = useState({ district: '', unit: '', acres_per_unit: '' });
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [confirmKey, setConfirmKey] = useState(null);
+  const [deletingKey, setDeletingKey] = useState(null);
+
+  const openAdd = () => {
+    setIsEditing(false);
+    setForm({ district: '', unit: '', acres_per_unit: '' });
+    setError(null);
+    setPanelOpen(true);
+  };
+
+  const openEdit = (row) => {
+    setIsEditing(true);
+    setForm({
+      district: row.district,
+      unit: row.unit,
+      acres_per_unit: String(row.acres_per_unit),
+    });
+    setError(null);
+    setPanelOpen(true);
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    const acres = Number(form.acres_per_unit);
+    if (!form.district.trim()) return setError('District is required.');
+    if (!form.unit.trim()) return setError('Unit is required.');
+    if (!Number.isFinite(acres) || acres <= 0) {
+      return setError('Acres per unit must be more than 0.');
+    }
+
+    setSaving(true);
+    setError(null);
+    try {
+      await api('PUT', '/land-units', {
+        district: form.district.trim(),
+        unit: form.unit.trim().toLowerCase(),
+        acres_per_unit: acres,
+      });
+      toast('Land unit saved');
+      setPanelOpen(false);
+      await unitsApi.reload();
+    } catch (err) {
+      setError(err?.message || 'Could not save land unit');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (row) => {
+    const key = `${row.district}:${row.unit}`;
+    setDeletingKey(key);
+    try {
+      await api(
+        'DELETE',
+        `/land-units/${encodeURIComponent(row.district)}/${encodeURIComponent(row.unit)}`
+      );
+      toast('Land unit deleted');
+      setConfirmKey(null);
+      await unitsApi.reload();
+    } catch (err) {
+      toast(err?.message || 'Could not delete land unit', 'bad');
+    } finally {
+      setDeletingKey(null);
+    }
+  };
+
+  const rows = (unitsApi.data || []).map((u) => ({
+    ...u,
+    id: `${u.district}:${u.unit}`,
+  }));
+
+  const columns = [
+    { key: 'district', label: 'District' },
+    { key: 'unit', label: 'Unit', render: (r) => <span className="capitalize">{r.unit}</span> },
+    {
+      key: 'acres_per_unit',
+      label: 'Acres per unit',
+      align: 'right',
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      align: 'right',
+      render: (row) => {
+        const confirming = confirmKey === row.id;
+        return (
+          <div className="flex justify-end gap-2">
+            <Button kind="plain" onClick={() => openEdit(row)}>
+              Edit
+            </Button>
+            {confirming ? (
+              <>
+                <Button
+                  kind="danger"
+                  loading={deletingKey === row.id}
+                  onClick={() => handleDelete(row)}
+                >
+                  Confirm delete
+                </Button>
+                <Button kind="plain" onClick={() => setConfirmKey(null)}>
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <Button kind="danger" onClick={() => setConfirmKey(row.id)}>
+                Delete
+              </Button>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
+
+  return (
+    <Card
+      title="Land units"
+      actions={
+        <Button kind="main" onClick={openAdd}>
+          Add land unit
+        </Button>
+      }
+    >
+      <Table
+        columns={columns}
+        rows={rows}
+        loading={unitsApi.loading}
+        error={unitsApi.error}
+        onRetry={unitsApi.reload}
+        empty={
+          <Empty
+            title="No land units yet"
+            text="Add district conversion rates so farmers can convert bigha to acres."
+            action={
+              <Button kind="main" onClick={openAdd}>
+                Add land unit
+              </Button>
+            }
+          />
+        }
+      />
+
+      <Panel
+        open={panelOpen}
+        title={isEditing ? 'Edit land unit' : 'Add land unit'}
+        onClose={() => setPanelOpen(false)}
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          <Input
+            label="District"
+            placeholder="e.g. Indore"
+            disabled={isEditing}
+            value={form.district}
+            onChange={(e) => setForm((p) => ({ ...p, district: e.target.value }))}
+          />
+          <Input
+            label="Unit"
+            placeholder="e.g. bigha"
+            disabled={isEditing}
+            value={form.unit}
+            onChange={(e) => setForm((p) => ({ ...p, unit: e.target.value }))}
+          />
+          <Input
+            label="Acres per unit"
+            type="number"
+            step="0.01"
+            min="0.01"
+            placeholder="e.g. 0.62"
+            value={form.acres_per_unit}
+            onChange={(e) => setForm((p) => ({ ...p, acres_per_unit: e.target.value }))}
+          />
+          {error ? <ErrorBox error={error} /> : null}
+          <Button kind="main" type="submit" loading={saving} className="w-full">
+            Save
+          </Button>
+        </form>
+      </Panel>
+    </Card>
+  );
+}
+
+function ExpensesTab() {
+  const toast = useToast();
+  const resourcesApi = useApi('/resources');
+  const [form, setForm] = useState({
+    resource_id: '',
+    kind: 'emi',
+    amount: '',
+    spent_on: todayISO(),
+    note: '',
+  });
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [added, setAdded] = useState([]);
+
+  const machineOptions = (resourcesApi.data || [])
+    .filter((r) => r.type !== 'operator')
+    .map((r) => ({ value: String(r.id), label: r.name }));
+
+  const activeResourceId = form.resource_id || machineOptions[0]?.value || '';
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    const amount = Number(form.amount);
+    if (!activeResourceId) return setError('Select a machine.');
+    if (!Number.isFinite(amount) || amount <= 0) return setError('Enter an amount more than 0.');
+    if (!form.spent_on) return setError('Choose a date.');
+
+    setSaving(true);
+    setError(null);
+    try {
+      await api('POST', '/expenses', {
+        resource_id: Number(activeResourceId),
+        kind: form.kind,
+        amount,
+        spent_on: form.spent_on,
+        note: form.note.trim(),
+      });
+      const machineLabel =
+        machineOptions.find((m) => m.value === activeResourceId)?.label || activeResourceId;
+      setAdded((prev) => [
+        {
+          id: Date.now(),
+          machine: machineLabel,
+          kind: form.kind,
+          amount,
+          spent_on: form.spent_on,
+          note: form.note.trim(),
+        },
+        ...prev,
+      ]);
+      setForm((prev) => ({ ...prev, amount: '', note: '' }));
+      toast('Expense saved');
+    } catch (err) {
+      setError(err?.message || 'Could not save expense');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <Card title="Add expense">
+        {resourcesApi.loading ? <Loading /> : null}
+        {resourcesApi.error ? (
+          <ErrorBox error={resourcesApi.error} onRetry={resourcesApi.reload} />
+        ) : null}
+        {!resourcesApi.loading && !resourcesApi.error ? (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Select
+                label="Machine"
+                options={machineOptions}
+                value={activeResourceId}
+                onChange={(e) => setForm((p) => ({ ...p, resource_id: e.target.value }))}
+              />
+              <Select
+                label="Expense type"
+                options={EXPENSE_KINDS}
+                value={form.kind}
+                onChange={(e) => setForm((p) => ({ ...p, kind: e.target.value }))}
+              />
+              <Input
+                label="Amount (₹)"
+                type="number"
+                min="1"
+                step="1"
+                value={form.amount}
+                onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))}
+              />
+              <Input
+                label="Date"
+                type="date"
+                value={form.spent_on}
+                onChange={(e) => setForm((p) => ({ ...p, spent_on: e.target.value }))}
+              />
+            </div>
+            <TextArea
+              label="Note (optional)"
+              placeholder="e.g. December tractor loan EMI"
+              value={form.note}
+              onChange={(e) => setForm((p) => ({ ...p, note: e.target.value }))}
+            />
+            {error ? <ErrorBox error={error} /> : null}
+            <div>
+              <Button kind="main" type="submit" loading={saving}>
+                Save expense
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </Card>
+
+      {added.length > 0 ? (
+        <Card title="Added this session">
+          <Table
+            columns={[
+              { key: 'spent_on', label: 'Date', render: (r) => formatDate(r.spent_on) },
+              { key: 'machine', label: 'Machine' },
+              { key: 'kind', label: 'Type', render: (r) => <span className="uppercase">{r.kind}</span> },
+              { key: 'note', label: 'Note', render: (r) => r.note || '—' },
+              { key: 'amount', label: 'Amount', align: 'right', render: (r) => money(r.amount) },
+            ]}
+            rows={added}
+          />
+        </Card>
+      ) : null}
+    </div>
+  );
+}
+
+export function SettingsPage() {
+  const [tab, setTab] = useState('users');
+
+  return (
+    <Page title="Settings" subtitle="Manage team logins, rates, land conversions and machine expenses.">
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'users', label: 'Users' },
+          { value: 'prices', label: 'Prices' },
+          { value: 'land_units', label: 'Land units' },
+          { value: 'expenses', label: 'Expenses' },
+        ]}
+      />
+
+      {tab === 'users' ? <UsersTab /> : null}
+      {tab === 'prices' ? <PricesTab /> : null}
+      {tab === 'land_units' ? <LandUnitsTab /> : null}
+      {tab === 'expenses' ? <ExpensesTab /> : null}
+    </Page>
+  );
+}
