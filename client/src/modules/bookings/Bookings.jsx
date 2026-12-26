@@ -27,8 +27,8 @@ const SOURCE_LABELS = {
   whatsapp: 'WhatsApp',
 };
 
-// Bookings from the database. Tools and moving up the queue are not in the backend yet,
-// so those buttons are hidden with real data.
+// Bookings from the database. Moving up the queue is not in the backend yet, so that
+// button is hidden with real data.
 const REAL = { real: REAL_STAFF_BOOKINGS };
 
 export function Bookings() {
@@ -716,14 +716,9 @@ export function Bookings() {
 
               {selectedBooking.status === 'confirmed' ? (
                 selectedBooking.service?.price_per === 'day' ? (
-                  REAL_STAFF_BOOKINGS ? null : (
-                    <Button
-                      kind="main"
-                      onClick={() => navigate(`/app/tools?booking=${selectedBooking.id}`)}
-                    >
-                      Give tool
-                    </Button>
-                  )
+                  <Button kind="main" onClick={() => navigate(`/app/tools?booking=${selectedBooking.id}`)}>
+                    Give tool
+                  </Button>
                 ) : (
                   <Button
                     kind="main"

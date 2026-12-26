@@ -8,6 +8,7 @@ Built so far:
 - CRM for owner and staff: `GET /api/farmers?phone=`, `POST /api/farmers`, `POST /api/farmers/:id/fields`, `GET /api/tickets`, `GET /api/tickets/:id`, `POST /api/tickets`, `POST /api/tickets/:id/notes`, `GET /api/follow-ups`
 - Bookings for owner and staff: `POST /api/bookings` for a booking on the phone, `GET /api/bookings`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id` to confirm or cancel
 - Schedule for owner and staff: `GET /api/resources`, `GET /api/schedule?date=`, `GET /api/free-resources`, `POST /api/jobs`, `PUT /api/jobs/:booking_id`, `POST /api/schedule/block`
+- Small tools for owner and staff: `GET /api/tools`, `POST /api/tool-rentals`, `POST /api/tool-rentals/:id/return`, `POST /api/tools/:id/fixed`
 - Operator's own jobs: `GET /api/my-jobs?date=`, `POST /api/jobs/:booking_id/start`, `/finish` (with a photo) and `/confirm`
 - Staff settle a complaint: `POST /api/jobs/:booking_id/resolve`
 - Bills for owner and staff: `GET /api/bills?status=&village=`, `GET /api/bills/:id`, `POST /api/bills/:id/payments`
@@ -39,7 +40,7 @@ In `client/.env` keep `VITE_USE_MOCK=true` and switch on the parts you want. All
 
 With both on, the staff Bookings page shows the saved bookings, and staff can confirm or cancel them. Confirming puts a booking at the end of the queue for its machine. The Schedule page then gives it the machines, an operator and a time.
 
-The operator then sees the job on My Jobs, and the finished work goes to the Bills page. Messages, Tools, Repairs, Insights and Dashboard still show demo data.
+The operator then sees the job on My Jobs, and the finished work goes to the Bills page. Messages, Repairs, Insights and Dashboard still show demo data.
 
 A booking also has `contact_name`, `village` and `note`, which are not in the API contract. They hold what the farmer typed on the form.
 
@@ -81,7 +82,13 @@ A payment locks the bill first, so payments at the same moment cannot go over th
 
 A farmer's account shows a bill only when every booking on it is in that account, for the same reason as above: there is no OTP. Anyone with the bill link can open that bill, but it has no phone number.
 
-Not built yet: payment reminders (they need WhatsApp, so the button is hidden with real data), small tools on the bill, and the straw reaper ticket after a harvest.
+Not built yet: payment reminders (they need WhatsApp, so the button is hidden with real data) and the straw reaper ticket after a harvest.
+
+## Small tools
+
+Rent is days × price and the late fee is late days × price. Both go on the farmer's bill when the tool comes back. Damage is cut from the ₹1,000 deposit, and only what is above it goes on the bill. The deposit itself is cash in hand and is not a payment on the bill.
+
+A tool that comes back with "Broken" in its condition stays aside until staff press "Mark repaired" (`/tools/:id/fixed`, not in the API contract). A tool given without a booking has no booking to check, so the farmer's account does not show a bill with such a line.
 
 ## No double booking
 

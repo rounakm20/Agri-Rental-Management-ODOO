@@ -151,9 +151,9 @@ export default [
       const rent = bookedDays * 300;
       const lateFee = lateDays * 300;
       const deposit = 1000;
-      const totalCharges = rent + lateFee + damage;
-      const depositBack = Math.max(0, deposit - totalCharges);
-      const billAmount = Math.max(0, totalCharges - deposit);
+      // Damage is cut from the deposit. Rent, late fee and damage above the deposit go on the bill.
+      const depositBack = Math.max(0, deposit - damage);
+      const billAmount = rent + lateFee + Math.max(0, damage - deposit);
 
       if (rental.booking_id) {
         const b = store.bookings.find((x) => x.id === rental.booking_id);
@@ -189,6 +189,19 @@ export default [
         deposit_back: depositBack,
         bill_amount: billAmount,
       };
+    },
+  ],
+  [
+    'POST',
+    '/tools/:id/fixed',
+    ({ params }) => {
+      requireAuth(['owner', 'staff']);
+      const store = getStore();
+      const tool = ensureTools(store).find((t) => t.id === Number(params.id));
+      if (!tool) throw { status: 404, message: 'Tool not found' };
+      if (tool.status === 'broken') tool.status = 'in';
+      saveStore();
+      return { ...tool };
     },
   ],
 ];

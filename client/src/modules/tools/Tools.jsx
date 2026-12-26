@@ -10,16 +10,19 @@ import {
   Table,
   useToast,
 } from '../../components/index.js';
-import { api } from '../../lib/api.js';
+import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { cleanPhone, date, money, phone } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
+
+const REAL = { real: REAL_STAFF_BOOKINGS };
 
 export function Tools() {
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const bookingIdParam = searchParams.get('booking') || '';
 
-  const toolsApi = useApi('/tools');
+  const toolsApi = useApi('/tools', { ...REAL, every: REAL_STAFF_BOOKINGS ? 30000 : 0 });
+  const booking = useApi(bookingIdParam ? `/bookings/${bookingIdParam}` : null, REAL).data;
   const [giveTool, setGiveTool] = useState(null);
   const [returnTool, setReturnTool] = useState(null);
   const [returnSummary, setReturnSummary] = useState(null);
@@ -36,6 +39,13 @@ export function Tools() {
   const [conditionIn, setConditionIn] = useState('Good');
   const [damageAmount, setDamageAmount] = useState('0');
 
+  // From a booking: its farmer and days are already known
+  useEffect(() => {
+    if (!booking) return;
+    setFPhone(booking.farmer.phone);
+    setDays(String(booking.days || 1));
+  }, [booking]);
+
   useEffect(() => {
     const digits = cleanPhone(fPhone);
     if (digits.length !== 10) {
@@ -44,7 +54,7 @@ export function Tools() {
       return undefined;
     }
     let cancelled = false;
-    api('GET', `/farmers?phone=${digits}`)
+    api('GET', `/farmers?phone=${digits}`, undefined, REAL)
       .then((res) => {
         if (!cancelled) {
           setFarmer(res);
@@ -77,7 +87,7 @@ export function Tools() {
         days: Number(days),
         condition_out: conditionOut.trim() || 'Good',
         booking_id: bookingIdParam ? Number(bookingIdParam) : null,
-      });
+      }, REAL);
       toast('Tool handed over. Collect ₹1,000 deposit.');
       setGiveTool(null);
       setFPhone('');
@@ -104,7 +114,7 @@ export function Tools() {
       const result = await api('POST', `/tool-rentals/${returnTool.rental.id}/return`, {
         condition_in: conditionIn.trim() || 'Good',
         damage_amount: Number(damageAmount || 0),
-      });
+      }, REAL);
       setReturnSummary({ toolName: returnTool.name, ...result });
       setReturnTool(null);
       setDamageAmount('0');
@@ -114,6 +124,16 @@ export function Tools() {
       toast(err.message || 'Could not return tool', 'bad');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleFixed = async (tool) => {
+    try {
+      await api('POST', `/tools/${tool.id}/fixed`, undefined, REAL);
+      toast(`${tool.name} is ready again`);
+      toolsApi.reload();
+    } catch (err) {
+      toast(err.message || 'Could not update tool', 'bad');
     }
   };
 
@@ -179,7 +199,16 @@ export function Tools() {
             </Button>
           );
         }
-        return <span className="text-xs text-muted">Needs repair</span>;
+        return (
+          <Button
+            onClick={(e) => {
+              e.stopPropagation();
+              handleFixed(r);
+            }}
+          >
+            Mark repaired
+          </Button>
+        );
       },
     },
   ];
@@ -188,7 +217,7 @@ export function Tools() {
     <Page title="Small tools">
       {bookingIdParam ? (
         <div className="mb-4 rounded-lg border border-brand bg-card px-4 py-3 text-sm text-ink">
-          Choose an available tool below to hand over for booking <strong>#{bookingIdParam}</strong>.
+          Choose an available tool below to hand over for booking <strong>{booking?.booking_no || `#${bookingIdParam}`}</strong>.
         </div>
       ) : null}
 
@@ -279,6 +308,7 @@ export function Tools() {
               value={conditionIn}
               onChange={(e) => setConditionIn(e.target.value)}
               placeholder="Good / Needs cleaning / Broken"
+              hint="Write “Broken” to keep the tool aside for repair."
             />
             <Input
               label="Damage amount (₹)"

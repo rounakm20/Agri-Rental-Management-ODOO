@@ -11,6 +11,7 @@ import { myBookingRoutes } from './routes/myBookings.js';
 import { publicRoutes } from './routes/public.js';
 import { scheduleRoutes } from './routes/schedule.js';
 import { photoFolder } from './services/photos.js';
+import { toolRoutes } from './routes/tools.js';
 import { UserError } from './services/userError.js';
 
 export function createApp(pool, extraRoutes) {
@@ -27,6 +28,7 @@ export function createApp(pool, extraRoutes) {
   app.use('/api', crmRoutes(pool));
   app.use('/api', scheduleRoutes(pool));
   app.use('/api', jobRoutes(pool));
+  app.use('/api', toolRoutes(pool));
   if (extraRoutes) app.use('/api', extraRoutes);
 
   // Job photos are for the team, not for farmers or visitors
