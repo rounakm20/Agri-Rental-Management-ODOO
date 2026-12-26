@@ -1,7 +1,6 @@
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { photoFolder } from './photos.js';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { saveFile } from './files.js';
+import { lastQueuedAt } from './messages.js';
 
 // Meta's WhatsApp Cloud API. Used only with MESSAGE_MODE=whatsapp.
 const NEEDED = ['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_API_VERSION', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN'];
@@ -68,15 +67,25 @@ export async function sendQueued(pool) {
   }
 }
 
+// Looks for waiting messages only for a minute after one was saved, so a quiet database can rest.
+// Gives back a function that stops it.
 export async function startSending(pool) {
   await pool.query("UPDATE messages SET status = 'failed', error = 'The server stopped while sending' WHERE status = 'sending'");
-  let busy = false;
-  return setInterval(async () => {
-    if (busy) return;
-    busy = true;
-    await sendQueued(pool).catch((err) => console.error('Sending messages failed:', err.message));
-    busy = false;
+  let running = null;
+  let tryAgain = true; // also for messages left from before a restart
+  const timer = setInterval(() => {
+    if (running || (!tryAgain && Date.now() - lastQueuedAt() > 60_000)) return;
+    running = sendQueued(pool)
+      .then(() => { tryAgain = false; }, (err) => {
+        tryAgain = true;
+        console.error('Sending messages failed:', err.message);
+      })
+      .finally(() => { running = null; });
   }, 2000);
+  return async () => {
+    clearInterval(timer);
+    await running;
+  };
 }
 
 // Was this really sent by Meta? The signature is made from the exact bytes of the body.
@@ -92,7 +101,7 @@ const AUDIO_TYPES = { 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a
 const MAX_AUDIO = 16 * 1024 * 1024;
 
 // Saves a voice note next to the job photos and gives its link
-export async function saveVoiceNote(mediaId) {
+export async function saveVoiceNote(pool, mediaId) {
   const get = async (url) => {
     const res = await fetch(url, { headers: withToken(), signal: AbortSignal.timeout(30_000) });
     if (!res.ok) throw new Error(`WhatsApp answered ${res.status}`);
@@ -103,8 +112,5 @@ export async function saveVoiceNote(mediaId) {
   if (!type || Number(media.file_size) > MAX_AUDIO) throw new Error('This voice note cannot be saved');
   const data = Buffer.from(await (await get(media.url)).arrayBuffer());
   if (data.length > MAX_AUDIO) throw new Error('This voice note is too big');
-  const name = `${randomUUID()}.${type}`;
-  await mkdir(photoFolder(), { recursive: true });
-  await writeFile(join(photoFolder(), name), data);
-  return `/uploads/${name}`;
+  return `/uploads/${await saveFile(pool, { type, data })}`;
 }

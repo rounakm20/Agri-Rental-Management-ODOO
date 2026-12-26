@@ -32,7 +32,7 @@ export async function receiveMessage(pool, { phone, name = null, waId = null, te
 
   // After the ticket is safe, because the download can be slow or fail
   if (voiceTicket) {
-    const note = await saveVoiceNote(audioId).then((link) => `Voice note: ${link}`, (err) => `The voice note could not be saved: ${err.message}`);
+    const note = await saveVoiceNote(pool, audioId).then((link) => `Voice note: ${link}`, (err) => `The voice note could not be saved: ${err.message}`);
     await addNote(pool, voiceTicket, note);
   }
 }

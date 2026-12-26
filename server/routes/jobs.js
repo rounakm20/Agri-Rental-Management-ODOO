@@ -4,7 +4,7 @@ import { findBooking, SELECT_BOOKING } from '../db/selectBooking.js';
 import { allow } from '../middleware/allow.js';
 import { todayInIndia } from '../services/days.js';
 import { confirmJob, finishJob, resolveJob, startJob } from '../services/jobs.js';
-import { deletePhoto, photoForm, savePhoto } from '../services/photos.js';
+import { photoForm, readPhoto } from '../services/photos.js';
 import { readId, readInput } from '../services/readInput.js';
 
 // Forms with a photo send numbers as text. An empty box must not become 0.
@@ -61,13 +61,8 @@ export function jobRoutes(pool) {
   router.post('/jobs/:booking_id/finish', operator, photoForm, async (req, res) => {
     const job = own(req);
     const input = readInput(finishInput, req.body);
-    const photo = req.file ? await savePhoto(req.file.buffer) : null;
-    try {
-      await finishJob(pool, { ...job, work: input, photo });
-    } catch (err) {
-      if (photo) await deletePhoto(photo);
-      throw err;
-    }
+    const photo = req.file ? readPhoto(req.file.buffer) : null;
+    await finishJob(pool, { ...job, work: input, photo });
     await answer(res, job.bookingId);
   });
 

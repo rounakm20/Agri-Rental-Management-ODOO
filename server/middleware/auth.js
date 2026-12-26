@@ -16,7 +16,7 @@ export function sessions(pool) {
   return session({
     name: COOKIE_NAME,
     secret: process.env.SESSION_SECRET,
-    store: new PgStore({ pool, tableName: 'session' }),
+    store: new PgStore({ pool, tableName: 'session', pruneSessionInterval: 6 * 60 * 60 }),
     resave: false,
     saveUninitialized: false,
     cookie: { ...cookieOptions(), maxAge: 7 * 24 * 60 * 60 * 1000 },

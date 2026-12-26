@@ -1,6 +1,3 @@
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { createApp } from '../app.js';
 import { createPool } from '../db/connection.js';
@@ -18,13 +15,10 @@ const RAMESH_DRILL = [101, 301, 501];
 let pool;
 let server;
 let base;
-let photos;
 const cookies = {};
 
 beforeAll(async () => {
   process.env.SESSION_SECRET ||= 'test-secret';
-  photos = await mkdtemp(join(tmpdir(), 'dharti-photos-'));
-  process.env.UPLOAD_DIR = photos;
   await setupDatabase(process.env.TEST_DATABASE_URL);
   pool = createPool(process.env.TEST_DATABASE_URL);
   await pool.query('TRUNCATE users, session CASCADE');
@@ -50,7 +44,6 @@ beforeEach(async () => {
 afterAll(async () => {
   server?.close();
   await pool?.end();
-  await rm(photos, { recursive: true, force: true });
 });
 
 async function call(who, method, path, body) {
@@ -187,12 +180,13 @@ test('wrong numbers are refused', async () => {
 test('only real photos are kept, and only the team can open them', async () => {
   const { id } = await planned();
   await start(id);
-  const before = (await readdir(photos)).length;
+  const countFiles = async () => (await pool.query('SELECT count(*)::int AS n FROM files')).rows[0].n;
+  const before = await countFiles();
   expect((await finish(id, {}, Buffer.from('<script>alert(1)</script>'))).status).toBe(400);
   const tooBig = await finish(id, {}, Buffer.concat([PNG, Buffer.alloc(5 * 1024 * 1024)]));
   expect([tooBig.status, tooBig.data.error]).toEqual([400, 'The photo must be JPG, PNG or WebP, up to 5 MB']);
   expect((await finish(id, { end_meter: '1' }, PNG)).status).toBe(400);
-  expect((await readdir(photos)).length).toBe(before); // nothing left behind
+  expect(await countFiles()).toBe(before); // nothing left behind
 
   const { photo_url } = (await finish(id, {}, PNG)).data.job;
   expect(photo_url).toMatch(/^\/uploads\/[0-9a-f-]{36}\.png$/);
@@ -201,6 +195,11 @@ test('only real photos are kept, and only the team can open them', async () => {
   const seen = await open('staff');
   expect([seen.status, seen.headers.get('content-type')]).toEqual([200, 'image/png']);
   expect(Buffer.from(await seen.arrayBuffer())).toEqual(PNG);
+  // iPhones play a voice note only if the server can send a part of a file
+  const part = await fetch(base + photo_url, { headers: { Cookie: cookies.staff, Range: 'bytes=1-3' } });
+  expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([206, `bytes 1-3/${PNG.length}`, 'PNG']);
+  expect((await fetch(base + photo_url, { headers: { Cookie: cookies.staff, Range: 'bytes=99-' } })).status).toBe(416);
+  expect((await fetch(`${base}/uploads/x.png`, { headers: { Cookie: cookies.staff } })).status).toBe(404);
 });
 
 test('the board gets the real end time, unless the next job has it', async () => {

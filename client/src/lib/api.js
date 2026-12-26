@@ -7,8 +7,8 @@ const REAL_BOOKING = import.meta.env.VITE_REAL_BOOKING === 'true';
 const BOOKING_PATHS = /^\/public\/(services|land-units|rent|track\/[^/]+)$/;
 // A farmer's own bookings live with the account
 const isFarmerPath = (path) => REAL_LOGIN && path.startsWith('/my/');
-// With both on, every page uses saved data. A page asks for it with { real: true }.
-export const REAL_STAFF_BOOKINGS = REAL_LOGIN && REAL_BOOKING;
+// With both on, or without demo data, every page uses saved data. A page asks for it with { real: true }.
+export const REAL_STAFF_BOOKINGS = !USE_MOCK || (REAL_LOGIN && REAL_BOOKING);
 
 let mockHandlerPromise = null;
 

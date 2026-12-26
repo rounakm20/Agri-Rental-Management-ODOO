@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 
 // Demo logins, the same as in the frontend demo data
-const demoUsers = [
+export const demoUsers = [
   ['Rajesh Patidar', '9000000001', 'owner', '1111'],
   ['Sunita Verma', '9000000002', 'staff', '2222'],
   ['Ramesh Yadav', '9000000003', 'operator', '3333'],

@@ -1,4 +1,5 @@
 import { transaction } from '../db/transaction.js';
+import { saveFile } from './files.js';
 import { makeBill } from './makeBill.js';
 import { tellFarmer } from './messages.js';
 import { UserError } from './userError.js';
@@ -78,7 +79,7 @@ export function finishJob(pool, { bookingId, operatorId, work, photo }) {
     const { booking, job } = await lockJob(db, { bookingId, operatorId, needs: 'in_progress' });
     await saveWork(db, { bookingId, booking, job, work });
     await db.query('UPDATE job_details SET stuck_reason = $2, photo = $3, finished_at = now() WHERE booking_id = $1', [
-      bookingId, work.stuck_reason, photo,
+      bookingId, work.stuck_reason, photo && await saveFile(db, photo),
     ]);
     await lockMachines(db, bookingId);
     await saveMeter(db, bookingId, work.end_meter);

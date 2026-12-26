@@ -60,7 +60,15 @@ export function authRoutes(pool) {
     message: { error: 'Too many wrong tries. Please try again after 15 minutes.' },
   });
 
-  router.post('/login', checkLoginInput, limitWrongPins, async (req, res) => {
+  // Stops one address from trying a common PIN on many numbers. An office shares one address.
+  const limitWrongPinsByAddress = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    skipSuccessfulRequests: true,
+    message: { error: 'Too many wrong tries. Please try again after 15 minutes.' },
+  });
+
+  router.post('/login', checkLoginInput, limitWrongPinsByAddress, limitWrongPins, async (req, res) => {
     const { phone, pin } = req.login;
     const { rows } = await pool.query('SELECT * FROM users WHERE phone = $1', [phone]);
     const user = rows[0];

@@ -1,6 +1,8 @@
 import express from 'express';
+import helmet from 'helmet';
 import { allow } from './middleware/allow.js';
 import { loadUser, sessions } from './middleware/auth.js';
+import { website } from './middleware/website.js';
 import { authRoutes } from './routes/auth.js';
 import { billRoutes } from './routes/bills.js';
 import { bookingRoutes } from './routes/bookings.js';
@@ -14,16 +16,22 @@ import { repairRoutes } from './routes/repairs.js';
 import { reportRoutes } from './routes/reports.js';
 import { scheduleRoutes } from './routes/schedule.js';
 import { webhookRoutes } from './routes/webhook.js';
-import { photoFolder } from './services/photos.js';
+import { sendFile } from './services/files.js';
 import { settingsRoutes } from './routes/settings.js';
 import { toolRoutes } from './routes/tools.js';
 import { UserError } from './services/userError.js';
 
 export function createApp(pool, extraRoutes) {
   const app = express();
-  if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
+  const production = process.env.NODE_ENV === 'production';
+  // How many proxies of the host are in front. See DEPLOY.md.
+  if (production) app.set('trust proxy', Number(process.env.TRUST_PROXY || 1));
+  app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }));
 
+  // For the host's "is it running" check. ip is the visitor's own address, to check TRUST_PROXY.
+  app.get('/api/health', (req, res) => res.json({ ok: true, ip: req.ip }));
   app.use('/api/webhooks/whatsapp', webhookRoutes(pool));
+  if (production) app.use(website());
   app.use(express.json(), sessions(pool), loadUser(pool));
   app.use('/api', authRoutes(pool));
   app.use('/api/public', publicRoutes(pool));
@@ -42,10 +50,7 @@ export function createApp(pool, extraRoutes) {
   if (extraRoutes) app.use('/api', extraRoutes);
 
   // Job photos and voice notes are for the team, not for farmers or visitors
-  app.use('/uploads', allow('owner', 'staff', 'operator'), express.static(photoFolder(), {
-    index: false,
-    setHeaders: (res) => res.set({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' }),
-  }));
+  app.get('/uploads/:name', allow('owner', 'staff', 'operator'), sendFile(pool));
 
   app.use((req, res) => res.status(404).json({ error: 'Not found' }));
   app.use((err, req, res, _next) => {

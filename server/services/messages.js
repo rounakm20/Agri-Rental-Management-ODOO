@@ -4,16 +4,21 @@ import { dayHi, fill, rupees, serviceHi, timeHi, unitHi } from './messageTemplat
 // fake: messages are only saved and shown on the Messages page. Nothing is sent.
 // whatsapp: they wait as "queued", and services/whatsapp.js sends them.
 export const isRealMode = () => process.env.MESSAGE_MODE === 'whatsapp';
-export const publicLink = (path) => `${process.env.PUBLIC_URL || 'http://localhost:5173'}${path}`;
+export const publicLink = (path) => `${process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173'}${path}`;
 
 // Always called inside the transaction that made the change. So a message is saved only
 // if the change is, and a WhatsApp problem later never breaks a booking.
-const save = (db, { phone, text, template = null, values = null, options = null }) =>
-  db.query(
+let queuedAt = 0;
+export const lastQueuedAt = () => queuedAt;
+
+const save = (db, { phone, text, template = null, values = null, options = null }) => {
+  queuedAt = Date.now();
+  return db.query(
     `INSERT INTO messages (phone, text, direction, status, template, template_values, options)
      VALUES ($1, $2, 'out', $3, $4, $5, $6)`,
     [phone, text, isRealMode() ? 'queued' : 'saved', template, values, options && JSON.stringify(options)]
   );
+};
 
 export function sendMessage(db, phone, template, values) {
   // Meta refuses line breaks and long spaces inside a parameter

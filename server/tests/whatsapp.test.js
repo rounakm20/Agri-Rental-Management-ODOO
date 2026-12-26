@@ -1,8 +1,5 @@
 import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { createApp } from '../app.js';
 import { createPool } from '../db/connection.js';
@@ -25,13 +22,10 @@ let base;
 let meta; // stands in for Meta, so nothing ever leaves this computer
 let metaCalls;
 let metaAnswer;
-let uploads;
 const cookies = {};
 
 beforeAll(async () => {
   process.env.SESSION_SECRET ||= 'test-secret';
-  uploads = await mkdtemp(join(tmpdir(), 'dharti-audio-'));
-  process.env.UPLOAD_DIR = uploads;
   await setupDatabase(process.env.TEST_DATABASE_URL);
   pool = createPool(process.env.TEST_DATABASE_URL);
   await pool.query('TRUNCATE users, session CASCADE');
@@ -67,7 +61,6 @@ afterAll(async () => {
   server?.close();
   meta?.close();
   await pool?.end();
-  await rm(uploads, { recursive: true, force: true });
 });
 
 async function call(who, method, path, body) {

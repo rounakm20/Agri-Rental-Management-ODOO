@@ -5,6 +5,8 @@ const resources = [
   [201, 'Rotavator 6ft #1', 'rotavator'],
   [301, 'Seed Drill 9-Tyne #1', 'seed_drill'],
   [401, 'Combine Harvester #1', 'harvester'],
+];
+const operators = [
   [501, 'Ramesh Yadav', 'operator'],
   [502, 'Mahesh Choudhary', 'operator'],
 ];
@@ -21,9 +23,9 @@ const operatorLogins = [
   [502, '9000000004'],
 ];
 
-// Run after seedUsers and seedServices
-export async function seedResources(pool) {
-  for (const row of resources) {
+// Run after seedUsers and seedServices. A real server has no demo operators.
+export async function seedResources(pool, { demoOperators = true } = {}) {
+  for (const row of demoOperators ? [...resources, ...operators] : resources) {
     await pool.query('INSERT INTO resources (id, name, type) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', row);
   }
   for (const login of operatorLogins) {

@@ -1,11 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import multer from 'multer';
 import { UserError } from './userError.js';
-
-export const photoFolder = () => process.env.UPLOAD_DIR || fileURLToPath(new URL('../uploads', import.meta.url));
 
 const PHOTO_ERROR = 'The photo must be JPG, PNG or WebP, up to 5 MB';
 const readForm = multer({
@@ -24,11 +18,4 @@ function photoType(data) {
   throw new UserError(400, PHOTO_ERROR);
 }
 
-export async function savePhoto(data) {
-  const name = `${randomUUID()}.${photoType(data)}`;
-  await mkdir(photoFolder(), { recursive: true });
-  await writeFile(join(photoFolder(), name), data);
-  return name;
-}
-
-export const deletePhoto = (name) => rm(join(photoFolder(), name), { force: true });
+export const readPhoto = (data) => ({ type: photoType(data), data });

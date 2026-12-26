@@ -146,7 +146,7 @@ CREATE TABLE IF NOT EXISTS job_details (
   acres            numeric CHECK (acres > 0),
   stuck_hours      numeric NOT NULL DEFAULT 0 CHECK (stuck_hours >= 0),
   stuck_reason     text NOT NULL DEFAULT '',
-  photo            text,                      -- file name in uploads/
+  photo            text,                      -- a name in files
   amount           numeric CHECK (amount >= 0),
   farmer_confirmed boolean NOT NULL DEFAULT false,
   dispute_note     text NOT NULL DEFAULT '',
@@ -283,6 +283,13 @@ CREATE TABLE IF NOT EXISTS bot_chats (
   options    jsonb NOT NULL DEFAULT '[]',
   misses     int NOT NULL DEFAULT 0,
   updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Job photos and voice notes. They are kept here because many hosts wipe the disk.
+CREATE TABLE IF NOT EXISTS files (
+  name       text PRIMARY KEY,                -- random, ends with .jpg, .ogg ...
+  data       bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS queue_moves (
