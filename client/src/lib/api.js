@@ -2,6 +2,9 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 // Demo data for every page, but login goes to the real backend
 const REAL_LOGIN = USE_MOCK && import.meta.env.VITE_REAL_LOGIN === 'true';
 const LOGIN_PATHS = ['/login', '/me', '/logout'];
+// The same for the farmer's booking: prices, land units, rent form and track page
+const REAL_BOOKING = import.meta.env.VITE_REAL_BOOKING === 'true';
+const BOOKING_PATHS = /^\/public\/(services|land-units|rent|track\/[^/]+)$/;
 
 let mockHandlerPromise = null;
 
@@ -33,7 +36,7 @@ export async function api(method, path, body) {
     }
   }
 
-  if (USE_MOCK) {
+  if (USE_MOCK && !(REAL_BOOKING && BOOKING_PATHS.test(normalizedPath))) {
     const handleMock = await getMockHandler();
     return handleMock(upperMethod, normalizedPath, body);
   }

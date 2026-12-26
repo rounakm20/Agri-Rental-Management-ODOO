@@ -128,12 +128,14 @@ export function Track() {
                     {formatDate(data.wanted_on, t.locale)}
                   </dd>
                 </div>
-                <div className="flex justify-between gap-4 py-3">
-                  <dt className="text-muted">{t.trackQueue}</dt>
-                  <dd className="text-right font-semibold tabular-nums text-ink">
-                    #{data.queue_position ?? '—'}
-                  </dd>
-                </div>
+                {data.queue_position ? (
+                  <div className="flex justify-between gap-4 py-3">
+                    <dt className="text-muted">{t.trackQueue}</dt>
+                    <dd className="text-right font-semibold tabular-nums text-ink">
+                      #{data.queue_position}
+                    </dd>
+                  </div>
+                ) : null}
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-muted">{t.trackTime}</dt>
                   <dd className="text-right font-medium text-ink">

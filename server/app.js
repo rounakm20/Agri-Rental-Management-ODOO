@@ -1,6 +1,7 @@
 import express from 'express';
 import { loadUser, sessions } from './middleware/auth.js';
 import { authRoutes } from './routes/auth.js';
+import { publicRoutes } from './routes/public.js';
 
 export function createApp(pool, extraRoutes) {
   const app = express();
@@ -8,6 +9,7 @@ export function createApp(pool, extraRoutes) {
 
   app.use(express.json(), sessions(pool), loadUser(pool));
   app.use('/api', authRoutes(pool));
+  app.use('/api/public', publicRoutes(pool));
   if (extraRoutes) app.use('/api', extraRoutes);
 
   app.use((req, res) => res.status(404).json({ error: 'Not found' }));
