@@ -1,3 +1,5 @@
+import { tr } from '../lib/lang.js';
+
 export function Tabs({ items = [], value, onChange }) {
   return (
     <div
@@ -19,7 +21,7 @@ export function Tabs({ items = [], value, onChange }) {
                 : 'border-transparent text-muted hover:text-ink'
             }`}
           >
-            {item.label}
+            {tr(item.label)}
           </button>
         );
       })}

@@ -1,3 +1,5 @@
+import { tr } from '../lib/lang.js';
+
 const STATUS_MAP = {
   requested: { dot: 'bg-warn', text: 'text-warn', label: 'Requested' },
   confirmed: { dot: 'bg-brand', text: 'text-brand', label: 'Confirmed' },
@@ -42,7 +44,7 @@ export function Status({ value, label }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium">
       <span className={`h-2 w-2 shrink-0 rounded-full ${meta.dot}`} aria-hidden="true" />
-      <span className={meta.text}>{label || meta.label}</span>
+      <span className={meta.text}>{tr(label || meta.label)}</span>
     </span>
   );
 }

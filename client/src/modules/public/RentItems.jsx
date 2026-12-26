@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Check, ChevronDown, Minus, Plus } from 'lucide-react';
-import { ErrorBox, Input, Loading, ToolArt } from '../../components/index.js';
-import { HOURS_MAX, typedDigits } from '../../lib/limits.js';
+import { ErrorBox, Loading, ToolArt } from '../../components/index.js';
 import { money } from '../../lib/format.js';
 import { MachineArt, machineKind } from './MachineArt.jsx';
 import { serviceDisplayName, serviceUnitText } from './text.js';
@@ -39,9 +38,9 @@ const Tick = ({ on }) => (
 );
 
 // Step 1 of the rent form: any number of machines and small tools
-export function RentItems({ services, toolsApi, machines, tools, onMachine, onHours, onTool, startOpen, lang, t }) {
+export function RentItems({ services, toolsApi, machines, tools, onMachine, onTool, full, startOpen, lang, t }) {
   const [open, setOpen] = useState(startOpen);
-  const chosenTools = Object.values(tools).reduce((sum, n) => sum + n, 0);
+  const chosenTools = Object.values(tools).reduce((sum, tool) => sum + tool.count, 0);
 
   return (
     <div className="space-y-3">
@@ -60,18 +59,6 @@ export function RentItems({ services, toolsApi, machines, tools, onMachine, onHo
                 note={service.price_per === 'hour' ? t.meterNote : ''}
                 end={<Tick on={selected} />}
               />
-              {selected && service.price_per === 'hour' ? (
-                <div className="rounded-lg border border-line bg-page p-4">
-                  <Input
-                    label={t.aboutHours}
-                    hint={t.aboutHoursHint}
-                    inputMode="numeric"
-                    placeholder={`1 - ${HOURS_MAX}`}
-                    value={machines[service.id]}
-                    onChange={(e) => onHours(service.id, typedDigits(e.target.value, 2))}
-                  />
-                </div>
-              ) : null}
             </div>
           );
         }
@@ -99,7 +86,8 @@ export function RentItems({ services, toolsApi, machines, tools, onMachine, onHo
                 {toolsApi.data?.length === 0 ? <p className="text-base text-muted">{t.noTools}</p> : null}
                 <ul className="space-y-2">
                   {(toolsApi.data || []).map((tool) => {
-                    const count = tools[tool.name] || 0;
+                    const count = tools[tool.name]?.count || 0;
+                    const noMore = count >= tool.total;
                     return (
                       <li
                         key={tool.name}
@@ -110,6 +98,7 @@ export function RentItems({ services, toolsApi, machines, tools, onMachine, onHo
                           <p className="text-base font-semibold text-ink">{t.toolKinds[tool.kind] || tool.name}</p>
                           <p className="text-sm break-words text-muted">{tool.name}</p>
                           <p className="text-xs text-muted">{t.toolUse[tool.kind]}</p>
+                          <p className="text-sm font-medium text-brand">{t.weHave.replace('{n}', tool.total)}</p>
                         </div>
                         <div className="ml-auto flex shrink-0 items-center gap-1">
                           <button
@@ -125,13 +114,18 @@ export function RentItems({ services, toolsApi, machines, tools, onMachine, onHo
                           <button
                             type="button"
                             onClick={() => onTool(tool.name, count + 1)}
-                            disabled={count >= tool.total}
+                            disabled={noMore || full}
                             aria-label={`${tool.name}: ${t.more}`}
                             className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-brand bg-brand text-butter disabled:cursor-default disabled:opacity-30"
                           >
                             <Plus className="h-5 w-5" aria-hidden="true" />
                           </button>
                         </div>
+                        {count > 0 && (noMore || full) ? (
+                          <p className="w-full text-sm font-medium text-warn" role="status">
+                            {noMore ? t.noMoreTools.replace('{n}', tool.total) : t.bookingFull}
+                          </p>
+                        ) : null}
                       </li>
                     );
                   })}

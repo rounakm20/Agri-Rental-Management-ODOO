@@ -16,11 +16,13 @@ import {
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { cleanPhone, date, dateTime, money, phone } from '../../lib/format.js';
 import { typedDigits, typedPhone } from '../../lib/limits.js';
+import { tr, useAppLang } from '../../lib/lang.js';
 import { useApi } from '../../lib/useApi.js';
 
 const REAL = { real: REAL_STAFF_BOOKINGS };
 
 export function Tools() {
+  useAppLang();
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const bookingIdParam = searchParams.get('booking') || '';
@@ -139,7 +141,7 @@ export function Tools() {
   const handleFixed = async (tool) => {
     try {
       await api('POST', `/tools/${tool.id}/fixed`, undefined, REAL);
-      toast(`${tool.name} is ready again`);
+      toast(tr('{name} is ready again', { name: tool.name }));
       toolsApi.reload();
     } catch (err) {
       toast(err.message || 'Could not update tool', 'bad');
@@ -156,7 +158,7 @@ export function Tools() {
           <div>
             <p className="text-sm font-bold tabular-nums text-brand">{r.code}</p>
             <p className="font-medium text-ink">{r.name}</p>
-            <p className="text-xs text-muted">{r.kind}</p>
+            <p className="text-xs text-muted">{tr(r.kind)}</p>
           </div>
         </div>
       ),
@@ -187,7 +189,7 @@ export function Tools() {
       render: (r) =>
         r.rental?.is_late ? (
           <span className="font-semibold text-bad">
-            {r.rental.late_days > 0 ? `${r.rental.late_days}d late` : 'Late'}
+            {r.rental.late_days > 0 ? tr('{n}d late', { n: r.rental.late_days }) : tr('Late')}
           </span>
         ) : (
           '—'
@@ -206,7 +208,7 @@ export function Tools() {
                 setGiveTool(r);
               }}
             >
-              Give
+             {tr('Give')}
             </Button>
           );
         }
@@ -218,7 +220,7 @@ export function Tools() {
                 setReturnTool(r);
               }}
             >
-              Return
+             {tr('Return')}
             </Button>
           );
         }
@@ -229,7 +231,7 @@ export function Tools() {
               handleFixed(r);
             }}
           >
-            Mark repaired
+           {tr('Mark repaired')}
           </Button>
         );
       },
@@ -248,8 +250,8 @@ export function Tools() {
     <Page title="Small tools">
       {bookingIdParam ? (
         <div className="mb-4 rounded-lg border border-brand bg-card px-4 py-3 text-sm text-ink">
-          Choose an available tool below to hand over for booking <strong>{booking?.booking_no || `#${bookingIdParam}`}</strong>.
-          {booking?.tool_name ? <> The farmer asked for: <strong>{booking.tool_name}</strong>.</> : null}
+          {tr('Choose an available tool below to hand over for booking {no}.', { no: booking?.booking_no || `#${bookingIdParam}` })}
+          {booking?.tool_name ? <strong className="block">{tr('The farmer asked for: {name}', { name: booking.tool_name })}</strong> : null}
         </div>
       ) : null}
 
@@ -271,14 +273,16 @@ export function Tools() {
       {/* Give Tool Panel */}
       <Panel
         open={Boolean(giveTool)}
-        title={giveTool ? `Give ${giveTool.code} ${giveTool.name}` : 'Give tool'}
+        title={giveTool ? tr('Give {name}', { name: `${giveTool.code} ${giveTool.name}` }) : 'Give tool'}
         onClose={() => setGiveTool(null)}
       >
         <form onSubmit={handleGive} className="space-y-4">
           <div className="rounded-lg border border-warn bg-page p-3 text-sm text-ink">
-            <strong>Reminder:</strong> Collect the <strong>₹1,000 refundable deposit</strong> before
-            handing over the tool.
-            {service ? ` Rent is ${money(service.price)} per day${service.hour_price ? ` or ${money(service.hour_price)} per hour` : ''}.` : ''}
+            <strong>{tr('Collect the ₹1,000 refundable deposit before handing over the tool.')}</strong>
+            {service ? <span className="block">
+              {tr('Rent: {price} per day', { price: money(service.price) })}{' '}
+              {service.hour_price ? tr('or {price} per hour', { price: money(service.hour_price) }) : ''}
+            </span> : null}
           </div>
 
           <Input
@@ -296,7 +300,7 @@ export function Tools() {
             </div>
           ) : null}
           {lookupDone && !farmer ? (
-            <p className="text-sm text-bad">No farmer found with this phone number.</p>
+            <p className="text-sm text-bad">{tr('No farmer found with this phone number.')}</p>
           ) : null}
 
           <div className="grid grid-cols-2 gap-3">
@@ -321,9 +325,9 @@ export function Tools() {
           />
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button onClick={() => setGiveTool(null)}>Cancel</Button>
+            <Button onClick={() => setGiveTool(null)}>{tr('Cancel')}</Button>
             <Button kind="main" type="submit" loading={saving}>
-              Confirm handover
+             {tr('Confirm handover')}
             </Button>
           </div>
         </form>
@@ -332,7 +336,7 @@ export function Tools() {
       {/* Return Tool Panel */}
       <Panel
         open={Boolean(returnTool)}
-        title={returnTool ? `Return ${returnTool.name}` : 'Return tool'}
+        title={returnTool ? tr('Return {name}', { name: returnTool.name }) : 'Return tool'}
         onClose={() => setReturnTool(null)}
       >
         {returnTool?.rental ? (
@@ -340,12 +344,14 @@ export function Tools() {
             <div className="rounded-lg border border-line bg-page p-3 text-sm">
               <p className="font-semibold text-ink">{returnTool.rental.farmer?.name}</p>
               <p className="text-xs text-muted">
-                Taken: {date(returnTool.rental.taken_on)} · Due:{' '}
-                {returnTool.rental.due_at ? dateTime(returnTool.rental.due_at) : date(returnTool.rental.due_on)}
+                {tr('Taken: {a} · Due: {b}', {
+                  a: date(returnTool.rental.taken_on),
+                  b: returnTool.rental.due_at ? dateTime(returnTool.rental.due_at) : date(returnTool.rental.due_on),
+                })}
               </p>
               {returnTool.rental.late_days > 0 ? (
                 <p className="mt-1 text-xs font-medium text-bad">
-                  {returnTool.rental.late_days} day(s) late
+                  {tr('{n} day(s) late', { n: returnTool.rental.late_days })}
                 </p>
               ) : null}
             </div>
@@ -366,9 +372,9 @@ export function Tools() {
             />
 
             <div className="flex justify-end gap-2 pt-2">
-              <Button onClick={() => setReturnTool(null)}>Cancel</Button>
+              <Button onClick={() => setReturnTool(null)}>{tr('Cancel')}</Button>
               <Button kind="main" type="submit" loading={saving}>
-                Complete return
+               {tr('Complete return')}
               </Button>
             </div>
           </form>
@@ -383,33 +389,35 @@ export function Tools() {
       >
         {returnSummary ? (
           <div className="space-y-4">
-            <p className="text-sm font-medium text-ink">{returnSummary.toolName} returned.</p>
+            <p className="text-sm font-medium text-ink">{tr('{name} returned.', { name: returnSummary.toolName })}</p>
             <dl className="divide-y divide-line rounded-lg border border-line bg-page text-sm">
               <div className="flex justify-between px-4 py-3">
-                <dt className="text-muted">Rent</dt>
+                <dt className="text-muted">{tr('Rent')}</dt>
                 <dd className="tabular-nums text-ink">{money(returnSummary.rent)}</dd>
               </div>
               <div className="flex justify-between px-4 py-3">
                 <dt className="text-muted">
-                  Late fee ({returnSummary.late_hours ? `${returnSummary.late_hours} hr` : `${returnSummary.late_days}d`})
+                  {tr('Late fee ({late})', {
+                    late: returnSummary.late_hours ? tr('{n} hr', { n: returnSummary.late_hours }) : tr('{n} days', { n: returnSummary.late_days }),
+                  })}
                 </dt>
                 <dd className="tabular-nums text-ink">{money(returnSummary.late_fee)}</dd>
               </div>
               <div className="flex justify-between px-4 py-3">
-                <dt className="text-muted">Damage</dt>
+                <dt className="text-muted">{tr('Damage')}</dt>
                 <dd className="tabular-nums text-ink">{money(returnSummary.damage)}</dd>
               </div>
               <div className="flex justify-between px-4 py-3 font-semibold">
-                <dt className="text-good">Deposit to give back</dt>
+                <dt className="text-good">{tr('Deposit to give back')}</dt>
                 <dd className="tabular-nums text-good">{money(returnSummary.deposit_back)}</dd>
               </div>
               <div className="flex justify-between px-4 py-3 font-semibold">
-                <dt className="text-ink">Added to bill</dt>
+                <dt className="text-ink">{tr('Added to bill')}</dt>
                 <dd className="tabular-nums text-ink">{money(returnSummary.bill_amount)}</dd>
               </div>
             </dl>
             <Button kind="main" className="w-full" onClick={() => setReturnSummary(null)}>
-              Done
+             {tr('Done')}
             </Button>
           </div>
         ) : null}

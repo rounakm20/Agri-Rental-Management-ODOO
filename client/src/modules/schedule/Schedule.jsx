@@ -14,6 +14,7 @@ import {
 } from '../../components/index.js';
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { date, time, todayISO } from '../../lib/format.js';
+import { tr, useAppLang } from '../../lib/lang.js';
 import { useApi } from '../../lib/useApi.js';
 
 // Saved bookings and schedule from the database, when real login and booking are on
@@ -62,9 +63,10 @@ const TYPE_LABELS = {
 };
 
 // A kind of machine the owner added has only its short name, such as 'thresher'
-const typeName = (type) => TYPE_LABELS[type] || type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
+const typeName = (type) => tr(TYPE_LABELS[type] || type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' '));
 
 export function Schedule() {
+  useAppLang();
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const [day, setDay] = useState(todayISO());
@@ -248,7 +250,7 @@ export function Schedule() {
       title="Schedule"
       actions={
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setBlockOpen(true)}>Block time</Button>
+          <Button onClick={() => setBlockOpen(true)}>{tr('Block time')}</Button>
           <Button
             kind="main"
             onClick={() => {
@@ -257,7 +259,7 @@ export function Schedule() {
             }}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Schedule job
+            {tr('Schedule job')}
           </Button>
         </div>
       }
@@ -266,27 +268,27 @@ export function Schedule() {
         {/* Date navigation + legend */}
         <div className="flex flex-col gap-3 rounded-lg border border-line bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <Button onClick={() => setDay((d) => shiftDay(d, -1))} aria-label="Previous day">
+            <Button onClick={() => setDay((d) => shiftDay(d, -1))} aria-label={tr('Previous day')}>
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </Button>
             <span className="min-w-36 text-center text-sm font-semibold text-ink">{date(day)}</span>
-            <Button onClick={() => setDay((d) => shiftDay(d, 1))} aria-label="Next day">
+            <Button onClick={() => setDay((d) => shiftDay(d, 1))} aria-label={tr('Next day')}>
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Button>
             {day !== todayISO() ? (
-              <Button onClick={() => setDay(todayISO())}>Today</Button>
+              <Button onClick={() => setDay(todayISO())}>{tr('Today')}</Button>
             ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-brand" aria-hidden="true" /> Job
+              <span className="h-2.5 w-2.5 rounded-sm bg-brand" aria-hidden="true" />{' '}{tr('Job')}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-warn" aria-hidden="true" /> Leave
+              <span className="h-2.5 w-2.5 rounded-sm bg-warn" aria-hidden="true" />{' '}{tr('Leave')}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-bad" aria-hidden="true" /> Repair
+              <span className="h-2.5 w-2.5 rounded-sm bg-bad" aria-hidden="true" />{' '}{tr('Repair')}
             </span>
           </div>
         </div>
@@ -310,7 +312,7 @@ export function Schedule() {
                 {/* Header row */}
                 <div className="grid grid-cols-[200px_1fr] border-b border-line bg-page">
                   <div className="px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted">
-                    Resource
+                    {tr('Resource')}
                   </div>
                   <div className="grid grid-cols-[repeat(17,minmax(0,1fr))] divide-x divide-line">
                     {HOURS.map((h) => (
@@ -354,7 +356,7 @@ export function Schedule() {
                                   entry.kind === 'job' ? 'cursor-pointer hover:opacity-90' : 'cursor-default'
                                 }`}
                               >
-                                {entry.label}
+                                {tr(entry.label)}
                               </button>
                             );
                           })}
@@ -379,7 +381,7 @@ export function Schedule() {
                       <span className="text-xs text-muted">{typeName(res.type)}</span>
                     </div>
                     {rowEntries.length === 0 ? (
-                      <p className="mt-2 text-xs text-muted">Free all day</p>
+                      <p className="mt-2 text-xs text-muted">{tr('Free all day')}</p>
                     ) : (
                       <div className="mt-3 space-y-2">
                         {rowEntries.map((entry) => (
@@ -391,7 +393,7 @@ export function Schedule() {
                               BLOCK_STYLES[entry.kind] || BLOCK_STYLES.job
                             }`}
                           >
-                            <span className="truncate">{entry.label}</span>
+                            <span className="truncate">{tr(entry.label)}</span>
                             <span className="shrink-0 tabular-nums">
                               {time(entry.starts_at)} – {time(entry.ends_at)}
                             </span>
@@ -410,7 +412,7 @@ export function Schedule() {
       {/* Schedule / Reschedule Job Panel */}
       <Panel
         open={jobPanelOpen}
-        title={editingEntry ? `Reschedule ${editingEntry.label}` : 'Schedule booking'}
+        title={editingEntry ? tr('Reschedule {name}', { name: editingEntry.label }) : 'Schedule booking'}
         onClose={closeJobPanel}
       >
         <form onSubmit={handleSaveJob} className="space-y-4">
@@ -423,7 +425,7 @@ export function Schedule() {
                 onChange={(e) => setBookingId(e.target.value)}
                 options={confirmedBookings.map((b) => ({
                   value: String(b.id),
-                  label: `${b.booking_no} · ${b.farmer?.name} (${b.service?.name})`,
+                  label: `${b.booking_no} · ${b.farmer?.name} (${tr(b.service?.name)})`,
                 }))}
               />
             ) : (
@@ -439,7 +441,7 @@ export function Schedule() {
             type="date"
             value={day}
             onChange={(e) => setDay(e.target.value || todayISO())}
-            hint={activeBooking ? `Farmer wants ${date(activeBooking.wanted_on)}` : undefined}
+            hint={activeBooking ? tr('Farmer wants {date}', { date: date(activeBooking.wanted_on) }) : undefined}
           />
 
           <div className="grid grid-cols-2 gap-3">
@@ -459,12 +461,12 @@ export function Schedule() {
           </div>
 
           {freeApi.error ? <ErrorBox error={freeApi.error} onRetry={freeApi.reload} /> : null}
-          {freeApi.loading ? <p className="text-sm text-muted">Finding free machines & operators...</p> : null}
+          {freeApi.loading ? <p className="text-sm text-muted">{tr('Finding free machines & operators...')}</p> : null}
 
           {freeGroups.length > 0 ? (
             <div className="space-y-3 rounded-lg border border-line bg-page p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">
-                Free resources (least used first)
+                {tr('Free resources (least used first)')}
               </p>
               {freeGroups.map((group) => (
                 <Select
@@ -477,7 +479,7 @@ export function Schedule() {
                   }
                   options={group.items.map((it) => ({
                     value: String(it.id),
-                    label: `${it.name} (${it.hours_used} hrs used)`,
+                    label: tr('{name} ({n} hrs used)', { name: it.name, n: it.hours_used }),
                   }))}
                 />
               ))}
@@ -485,9 +487,9 @@ export function Schedule() {
           ) : null}
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button onClick={closeJobPanel}>Cancel</Button>
+            <Button onClick={closeJobPanel}>{tr('Cancel')}</Button>
             <Button kind="main" type="submit" loading={savingJob} disabled={freeApi.loading}>
-              {editingEntry ? 'Save new time' : 'Confirm schedule'}
+              {editingEntry ? tr('Save new time') : tr('Confirm schedule')}
             </Button>
           </div>
         </form>
@@ -536,9 +538,9 @@ export function Schedule() {
             onChange={(e) => setBlockNote(e.target.value)}
           />
           <div className="flex justify-end gap-2 pt-2">
-            <Button onClick={() => setBlockOpen(false)}>Cancel</Button>
+            <Button onClick={() => setBlockOpen(false)}>{tr('Cancel')}</Button>
             <Button kind="main" type="submit" loading={savingBlock}>
-              Block time
+              {tr('Block time')}
             </Button>
           </div>
         </form>

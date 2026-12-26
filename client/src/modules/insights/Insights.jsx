@@ -20,6 +20,7 @@ import {
   Tabs,
 } from '../../components/index.js';
 import { REAL_STAFF_BOOKINGS } from '../../lib/api.js';
+import { tr, useAppLang } from '../../lib/lang.js';
 import { useApi } from '../../lib/useApi.js';
 
 const REAL = { real: REAL_STAFF_BOOKINGS };
@@ -33,6 +34,7 @@ const TYPE_LABELS = {
 };
 
 export function Insights() {
+  useAppLang();
   const [days, setDays] = useState('30');
   const [typeFilter, setTypeFilter] = useState('');
 
@@ -50,7 +52,7 @@ export function Insights() {
 
   const columns = [
     { key: 'name', label: 'Machine', render: (r) => <span className="font-medium text-ink">{r.name}</span> },
-    { key: 'type', label: 'Type', render: (r) => TYPE_LABELS[r.type] || r.type },
+    { key: 'type', label: 'Type', render: (r) => tr(TYPE_LABELS[r.type] || r.type) },
     { key: 'days_used', label: 'Days used', align: 'right' },
     { key: 'hours_used', label: 'Hours used', align: 'right' },
     { key: 'label', label: 'Status', render: (r) => <Status value={r.label} /> },
@@ -71,22 +73,22 @@ export function Insights() {
           />
           <div className="w-full sm:w-52">
             <select
-              aria-label="Filter by machine type"
+              aria-label={tr('Filter by machine type')}
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
               className="block min-h-11 w-full rounded-lg border border-line bg-card px-3 text-sm text-ink md:min-h-10"
             >
-              <option value="">All types</option>
+              <option value="">{tr('All types')}</option>
               {types.map((t) => (
                 <option key={t} value={t}>
-                  {TYPE_LABELS[t] || t}
+                  {tr(TYPE_LABELS[t] || t)}
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        <Card title={`Hours used (last ${days} days)`}>
+        <Card title={tr('Hours used (last {n} days)', { n: days })}>
           {loading ? <Loading /> : null}
           {error ? <ErrorBox error={error} onRetry={reload} /> : null}
           {!loading && !error && rows.length === 0 ? (
@@ -112,7 +114,7 @@ export function Insights() {
                       fontSize: '12px',
                     }}
                   />
-                  <Bar dataKey="hours_used" name="Hours" fill="#0F3C65" radius={[0, 4, 4, 0]}>
+                  <Bar dataKey="hours_used" name={tr('Hours')} fill="#0F3C65" radius={[0, 4, 4, 0]}>
                     <LabelList dataKey="hours_used" position="right" fill="#0B2A47" fontSize={12} />
                   </Bar>
                 </BarChart>

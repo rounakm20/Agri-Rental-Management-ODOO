@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useState } from 'react';
 import { X } from 'lucide-react';
+import { tr } from '../lib/lang.js';
 
 const ToastContext = createContext(null);
 
@@ -50,12 +51,12 @@ export function ToastProvider({ children }) {
             >
               <div className="flex items-center gap-2.5">
                 <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} aria-hidden="true" />
-                <span>{item.message}</span>
+                <span>{tr(item.message)}</span>
               </div>
               <button
                 type="button"
                 onClick={() => dismiss(item.id)}
-                aria-label="Close notification"
+                aria-label={tr('Close notification')}
                 className="cursor-pointer rounded p-1 text-muted transition-colors duration-150 hover:text-ink"
               >
                 <X className="h-4 w-4" aria-hidden="true" />

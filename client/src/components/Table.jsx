@@ -1,3 +1,4 @@
+import { tr } from '../lib/lang.js';
 import { Empty, ErrorBox, Loading } from './States.jsx';
 
 export function Table({
@@ -34,7 +35,7 @@ export function Table({
                     col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
                   }`}
                 >
-                  {col.label}
+                  {tr(col.label)}
                 </th>
               ))}
             </tr>
@@ -86,7 +87,7 @@ export function Table({
               <dl className="space-y-2">
                 {columns.map((col) => (
                   <div key={col.key} className="flex items-start justify-between gap-3 text-sm">
-                    <dt className="shrink-0 text-muted">{col.label}</dt>
+                    <dt className="shrink-0 text-muted">{tr(col.label)}</dt>
                     <dd
                       className={`min-w-0 break-words text-right text-ink ${
                         col.align === 'right' ? 'tabular-nums' : ''

@@ -112,7 +112,7 @@ export default [
       const all = chosen.request ? store.bookings.filter((b) => b.request === chosen.request) : [chosen];
       const items = all.map((b) => ({
         booking_no: b.booking_no, service: b.service.name, tool_name: b.tool_name || null, status: b.status, wanted_on: b.wanted_on,
-        ...estimate({ ...b.service, price: b.price, hour_price: b.hour_price, days: b.days, hours: b.hours, acres: b.field?.acres }),
+        days: b.days, hours: b.hours, ...estimate({ ...b.service, price: b.price, hour_price: b.hour_price, days: b.days, hours: b.hours, acres: b.field?.acres }),
       }));
       const kept = items.filter((item) => item.status !== 'cancelled');
       return {

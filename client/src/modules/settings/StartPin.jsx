@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Card, ErrorBox, Input, Loading, useToast } from '../../components/index.js';
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
+import { tr } from '../../lib/lang.js';
 import { typedDigits } from '../../lib/limits.js';
 
 const REAL = { real: REAL_STAFF_BOOKINGS };
@@ -37,7 +38,7 @@ export function StartPin({ pinApi }) {
       {pinApi.data ? (
         <form onSubmit={save} className="space-y-3">
           <p className="text-sm text-ink">
-            Everyone you add logs in the first time with this one PIN. The app then asks them to choose their own PIN.
+            {tr('Everyone you add logs in the first time with this one PIN. The app then asks them to choose their own PIN.')}
           </p>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
             <div className="sm:w-64">
@@ -52,11 +53,11 @@ export function StartPin({ pinApi }) {
               />
             </div>
             <Button kind="main" type="submit" loading={saving} className="sm:mt-6.5">
-              {isSet ? 'Change' : 'Save'}
+              {isSet ? tr('Change') : tr('Save')}
             </Button>
           </div>
           <p className={`text-sm font-medium ${isSet ? 'text-good' : 'text-warn'}`}>
-            {isSet ? 'A starting PIN is set. It is not shown here, so remember it.' : 'Set this first, then add your team.'}
+            {isSet ? tr('A starting PIN is set. It is not shown here, so remember it.') : tr('Set this first, then add your team.')}
           </p>
         </form>
       ) : null}

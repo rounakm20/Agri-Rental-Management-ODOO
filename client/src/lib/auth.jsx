@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { Navigate, useLocation, Link } from 'react-router';
 import { ShieldAlert } from 'lucide-react';
 import { api } from './api.js';
+import { tr } from './lang.js';
 
 const AuthContext = createContext(null);
 
@@ -80,7 +81,7 @@ export function ProtectedRoute({ roles, children }) {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-page p-6">
-        <p className="text-sm text-muted">Loading...</p>
+        <p className="text-sm text-muted">{tr('Loading...')}</p>
       </div>
     );
   }
@@ -101,16 +102,16 @@ export function ProtectedRoute({ roles, children }) {
           <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-line text-bad">
             <ShieldAlert className="h-5 w-5" />
           </div>
-          <h1 className="text-base font-semibold text-ink">Not allowed</h1>
+          <h1 className="text-base font-semibold text-ink">{tr('Not allowed')}</h1>
           <p className="mt-1 text-sm text-muted">
-            Your role ({user.role}) cannot open this page.
+            {tr('Your role ({role}) cannot open this page.', { role: tr(user.role) })}
           </p>
           <div className="mt-4">
             <Link
               to={homeForRole(user.role)}
               className="inline-flex min-h-10 items-center justify-center rounded-lg border border-line bg-card px-4 text-sm font-medium text-ink transition-colors duration-150 hover:bg-page"
             >
-              Go to home
+              {tr('Go to home')}
             </Link>
           </div>
         </div>

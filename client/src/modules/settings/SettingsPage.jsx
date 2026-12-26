@@ -18,6 +18,7 @@ import {
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { isName, isPhone, NAME_MAX, typedName, typedPhone } from '../../lib/limits.js';
 import { cleanPhone, date as formatDate, money, phone as formatPhone, todayISO } from '../../lib/format.js';
+import { tr, useAppLang } from '../../lib/lang.js';
 import { useApi } from '../../lib/useApi.js';
 import { MachinesTab } from './MachinesTab.jsx';
 import { StartPin } from './StartPin.jsx';
@@ -65,7 +66,7 @@ function UsersTab() {
   const handleSave = async (e) => {
     e.preventDefault();
     const cleaned = cleanPhone(form.phone);
-    if (!isName(form.name.trim())) return setError(`Enter a name of 2 to ${NAME_MAX} letters, without numbers.`);
+    if (!isName(form.name.trim())) return setError(tr('Enter a name of 2 to {n} letters, without numbers.', { n: NAME_MAX }));
     if (!isPhone(cleaned)) return setError('Enter a correct 10-digit mobile number.');
 
     setSaving(true);
@@ -99,7 +100,7 @@ function UsersTab() {
     setError(null);
     try {
       await api('PATCH', `/users/${editing.id}`, { reset_pin: true }, REAL);
-      toast(`${editing.name} can log in with the starting PIN again`);
+      toast(tr('{name} can log in with the starting PIN again', { name: editing.name }));
       setPanelOpen(false);
       await usersApi.reload();
     } catch (err) {
@@ -132,7 +133,7 @@ function UsersTab() {
     {
       key: 'role',
       label: 'Role',
-      render: (row) => <span className="capitalize">{row.role}</span>,
+      render: (row) => <span className="capitalize">{tr(row.role)}</span>,
     },
     {
       key: 'active',
@@ -140,7 +141,7 @@ function UsersTab() {
       render: (row) => (
         <div>
           <Status value={row.active ? 'active' : 'inactive'} />
-          {row.must_change_pin ? <p className="text-xs text-warn">Still on the starting PIN</p> : null}
+          {row.must_change_pin ? <p className="text-xs text-warn">{tr('Still on the starting PIN')}</p> : null}
         </div>
       ),
     },
@@ -151,7 +152,7 @@ function UsersTab() {
       render: (row) => (
         <div className="flex justify-end gap-2">
           <Button kind="plain" onClick={() => openEdit(row)}>
-            {row.role === 'owner' ? 'Edit' : 'Edit / PIN'}
+            {row.role === 'owner' ? tr('Edit') : tr('Edit / PIN')}
           </Button>
           {row.role === 'owner' ? null : (
             <Button
@@ -159,7 +160,7 @@ function UsersTab() {
               loading={togglingId === row.id}
               onClick={() => toggleActive(row)}
             >
-              {row.active ? 'Deactivate' : 'Activate'}
+              {row.active ? tr('Deactivate') : tr('Activate')}
             </Button>
           )}
         </div>
@@ -174,7 +175,7 @@ function UsersTab() {
       title="Users"
       actions={
         <Button kind="main" onClick={openAdd}>
-          Add user
+         {tr('Add user')}
         </Button>
       }
     >
@@ -190,7 +191,7 @@ function UsersTab() {
             text="Add staff or operators so they can log in with phone and PIN."
             action={
               <Button kind="main" onClick={openAdd}>
-                Add user
+               {tr('Add user')}
               </Button>
             }
           />
@@ -199,7 +200,7 @@ function UsersTab() {
 
       <Panel
         open={panelOpen}
-        title={editing ? `Edit ${editing.name}` : 'Add user'}
+        title={editing ? tr('Edit {name}', { name: editing.name }) : 'Add user'}
         onClose={() => setPanelOpen(false)}
       >
         <form onSubmit={handleSave} className="space-y-4">
@@ -225,17 +226,17 @@ function UsersTab() {
             />
           )}
           {editing ? null : (
-            <p className="text-sm text-muted">They log in with the starting PIN and then choose their own.</p>
+            <p className="text-sm text-muted">{tr('They log in with the starting PIN and then choose their own.')}</p>
           )}
           {error ? <ErrorBox error={error} /> : null}
           <Button kind="main" type="submit" loading={saving} className="w-full">
-            Save
+           {tr('Save')}
           </Button>
           {editing && editing.role !== 'owner' ? (
             <div className="space-y-2 border-t border-line pt-4">
-              <p className="text-sm text-muted">Forgot the PIN? This logs them out and gives the starting PIN again.</p>
+              <p className="text-sm text-muted">{tr('Forgot the PIN? This logs them out and gives the starting PIN again.')}</p>
               <Button className="w-full" loading={saving} onClick={resetPin}>
-                Reset to the starting PIN
+               {tr('Reset to the starting PIN')}
               </Button>
             </div>
           ) : null}
@@ -267,7 +268,7 @@ function PricesTab() {
     setSavingId(service.id);
     try {
       await api('PATCH', `/services/${service.id}`, { price, ...(service.price_per === 'day' ? { hour_price: hourPrice } : null) }, REAL);
-      toast(`${service.name} updated`);
+      toast(tr('{name} updated', { name: tr(service.name) }));
       await servicesApi.reload();
     } catch (err) {
       toast(err?.message || 'Could not update price', 'bad');
@@ -295,10 +296,10 @@ function PricesTab() {
               className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-end sm:justify-between"
             >
               <div>
-                <h3 className="text-base font-semibold text-ink">{service.name}</h3>
+                <h3 className="text-base font-semibold text-ink">{tr(service.name)}</h3>
                 <p className="text-sm text-muted">
-                  Current: {money(service.price)} per {service.price_per}
-                  {service.hour_price ? `, ${money(service.hour_price)} per hour` : ''}
+                  {tr('Now: {price} per {unit}', { price: money(service.price), unit: tr(service.price_per) })}
+                  {service.hour_price ? tr(', {price} per hour', { price: money(service.hour_price) }) : ''}
                 </p>
               </div>
               <div className="flex flex-wrap items-end gap-2">
@@ -316,7 +317,7 @@ function PricesTab() {
                 ) : null}
                 <div className="w-36">
                   <Input
-                    label={`Price (₹ / ${service.price_per})`}
+                    label={tr('Price (₹ / {unit})', { unit: tr(service.price_per) })}
                     type="number"
                     min="1"
                     step="1"
@@ -331,7 +332,7 @@ function PricesTab() {
                   loading={savingId === service.id}
                   onClick={() => savePrice(service)}
                 >
-                  Save
+                 {tr('Save')}
                 </Button>
               </div>
             </div>
@@ -425,7 +426,7 @@ function LandUnitsTab() {
 
   const columns = [
     { key: 'district', label: 'District' },
-    { key: 'unit', label: 'Unit', render: (r) => <span className="capitalize">{r.unit}</span> },
+    { key: 'unit', label: 'Unit', render: (r) => <span className="capitalize">{tr(r.unit)}</span> },
     {
       key: 'acres_per_unit',
       label: 'Acres per unit',
@@ -440,7 +441,7 @@ function LandUnitsTab() {
         return (
           <div className="flex justify-end gap-2">
             <Button kind="plain" onClick={() => openEdit(row)}>
-              Edit
+             {tr('Edit')}
             </Button>
             {confirming ? (
               <>
@@ -449,15 +450,15 @@ function LandUnitsTab() {
                   loading={deletingKey === row.id}
                   onClick={() => handleDelete(row)}
                 >
-                  Confirm delete
+                 {tr('Confirm delete')}
                 </Button>
                 <Button kind="plain" onClick={() => setConfirmKey(null)}>
-                  Cancel
+                 {tr('Cancel')}
                 </Button>
               </>
             ) : (
               <Button kind="danger" onClick={() => setConfirmKey(row.id)}>
-                Delete
+               {tr('Delete')}
               </Button>
             )}
           </div>
@@ -471,7 +472,7 @@ function LandUnitsTab() {
       title="Land units"
       actions={
         <Button kind="main" onClick={openAdd}>
-          Add land unit
+         {tr('Add land unit')}
         </Button>
       }
     >
@@ -487,7 +488,7 @@ function LandUnitsTab() {
             text="Add district conversion rates so farmers can convert bigha to acres."
             action={
               <Button kind="main" onClick={openAdd}>
-                Add land unit
+               {tr('Add land unit')}
               </Button>
             }
           />
@@ -525,7 +526,7 @@ function LandUnitsTab() {
           />
           {error ? <ErrorBox error={error} /> : null}
           <Button kind="main" type="submit" loading={saving} className="w-full">
-            Save
+           {tr('Save')}
           </Button>
         </form>
       </Panel>
@@ -639,7 +640,7 @@ function ExpensesTab() {
             {error ? <ErrorBox error={error} /> : null}
             <div>
               <Button kind="main" type="submit" loading={saving}>
-                Save expense
+               {tr('Save expense')}
               </Button>
             </div>
           </form>
@@ -652,7 +653,7 @@ function ExpensesTab() {
             columns={[
               { key: 'spent_on', label: 'Date', render: (r) => formatDate(r.spent_on) },
               { key: 'machine', label: 'Machine' },
-              { key: 'kind', label: 'Type', render: (r) => <span className="uppercase">{r.kind}</span> },
+              { key: 'kind', label: 'Type', render: (r) => <span className="uppercase">{tr(r.kind)}</span> },
               { key: 'note', label: 'Note', render: (r) => r.note || '—' },
               { key: 'amount', label: 'Amount', align: 'right', render: (r) => money(r.amount) },
             ]}
@@ -665,6 +666,7 @@ function ExpensesTab() {
 }
 
 export function SettingsPage() {
+  useAppLang();
   const [tab, setTab] = useState('users');
 
   return (

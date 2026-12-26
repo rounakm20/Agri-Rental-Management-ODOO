@@ -1,3 +1,5 @@
+import { currentLang, currentLocale } from './lang.js';
+
 const IST = 'Asia/Kolkata';
 
 export function money(value) {
@@ -15,7 +17,7 @@ export function number(value, decimals = 2) {
   });
 }
 
-export function date(value, locale = 'en-IN') {
+export function date(value, locale = currentLocale()) {
   if (!value) return '—';
   // Handle pure YYYY-MM-DD without UTC day shift
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -38,7 +40,7 @@ export function date(value, locale = 'en-IN') {
   }).format(dt);
 }
 
-export function time(value, locale = 'en-IN') {
+export function time(value, locale = currentLocale()) {
   if (!value) return '—';
   const dt = new Date(value);
   if (Number.isNaN(dt.getTime())) return String(value);
@@ -50,7 +52,7 @@ export function time(value, locale = 'en-IN') {
   }).format(dt);
 }
 
-export function dateTime(value, locale = 'en-IN') {
+export function dateTime(value, locale = currentLocale()) {
   if (!value) return '—';
   return `${date(value, locale)}, ${time(value, locale)}`;
 }
@@ -101,7 +103,7 @@ export function priceUnitLabel(unit, lang = 'en') {
 }
 
 // 'winter-2026' becomes 'Winter 2026-27'. Other text stays as it is.
-export function seasonName(season, lang = 'en') {
+export function seasonName(season, lang = currentLang()) {
   const [, kind, year] = /^(monsoon|winter)-(\d{4})$/.exec(season ?? '') || [];
   if (!kind) return season || '—';
   const names = lang === 'hi' ? { monsoon: 'मानसून', winter: 'सर्दी' } : { monsoon: 'Monsoon', winter: 'Winter' };
@@ -109,7 +111,7 @@ export function seasonName(season, lang = 'en') {
 }
 
 // 'House 12, Sanwer, Tehsil Sanwer, District Indore, Madhya Pradesh 453551'. Empty parts are left out.
-export function fullAddress(address, village, lang = 'en') {
+export function fullAddress(address, village, lang = currentLang()) {
   const { address_line: line, tehsil, district, pincode } = address || {};
   const [T, D, state] = lang === 'hi' ? ['तहसील', 'जिला', 'मध्य प्रदेश'] : ['Tehsil', 'District', 'Madhya Pradesh'];
   return [

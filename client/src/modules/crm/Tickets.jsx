@@ -19,6 +19,7 @@ import {
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { NAME_MAX, typedName, typedPhone } from '../../lib/limits.js';
 import { cleanPhone, date, dateTime, fullAddress, money, phone, todayISO } from '../../lib/format.js';
+import { tr, useAppLang } from '../../lib/lang.js';
 import { useApi } from '../../lib/useApi.js';
 import { followUpsChanged } from './FollowUpBell.jsx';
 
@@ -88,7 +89,7 @@ function FarmerPin({ phoneNumber }) {
   if (!open) {
     return (
       <Button className="w-full" onClick={() => setOpen(true)}>
-        Reset farmer PIN
+       {tr('Reset farmer PIN')}
       </Button>
     );
   }
@@ -103,9 +104,9 @@ function FarmerPin({ phoneNumber }) {
         hint="Only when the farmer is calling from this number. It logs them out everywhere."
       />
       <div className="flex justify-end gap-2">
-        <Button onClick={() => setOpen(false)}>Cancel</Button>
+        <Button onClick={() => setOpen(false)}>{tr('Cancel')}</Button>
         <Button kind="main" type="submit" loading={saving}>
-          Save new PIN
+         {tr('Save new PIN')}
         </Button>
       </div>
     </form>
@@ -113,6 +114,7 @@ function FarmerPin({ phoneNumber }) {
 }
 
 export function Tickets() {
+  useAppLang();
   const toast = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -210,7 +212,7 @@ export function Tickets() {
         note: callNote.trim(),
         follow_up_on: callFollowUp,
       }, REAL);
-      toast(`Call saved. Reminder on ${date(callFollowUp)}`);
+      toast(tr('Call saved. Reminder on {date}', { date: date(callFollowUp) }));
       followUpsChanged();
       setTab(callFollowUp <= todayISO() ? 'due' : 'open'); // where the new ticket is
       setAddOpen(false);
@@ -270,26 +272,26 @@ export function Tickets() {
   };
 
   const columns = [
-    { key: 'name', label: 'Name', render: (row) => <span className="font-medium text-ink">{row.name}</span> },
+    { key: 'name', label: 'Name', render: (row) => <span className="font-medium text-ink">{tr(row.name)}</span> },
     { key: 'phone', label: 'Phone', render: (row) => <span className="tabular-nums">{phone(row.phone)}</span> },
     {
       key: 'customer',
       label: 'Customer',
       render: (row) => (
         <span className="inline-flex items-center rounded border border-line bg-page px-2 py-0.5 text-xs font-medium text-ink">
-          {row.existing_customer ? 'Existing' : 'New'}
+          {row.existing_customer ? tr('Existing') : tr('New')}
         </span>
       ),
     },
     {
       key: 'reason',
       label: 'Reason',
-      render: (row) => <span className="capitalize">{row.reason}</span>,
+      render: (row) => <span className="capitalize">{tr(row.reason)}</span>,
     },
     {
       key: 'source',
       label: 'Source',
-      render: (row) => SOURCE_LABELS[row.source] || row.source,
+      render: (row) => tr(SOURCE_LABELS[row.source] || row.source),
     },
     {
       key: 'follow_up_on',
@@ -311,7 +313,7 @@ export function Tickets() {
       actions={
         <Button kind="main" onClick={() => setAddOpen(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Add call
+         {tr('Add call')}
         </Button>
       }
     >
@@ -332,8 +334,8 @@ export function Tickets() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or phone..."
-              aria-label="Search tickets by name or phone"
+              placeholder={tr('Search name or phone...')}
+              aria-label={tr('Search tickets by name or phone')}
               className="block min-h-11 w-full rounded-lg border border-line bg-card py-2 pl-9 pr-3 text-sm text-ink placeholder:text-muted/70 md:min-h-10"
             />
           </div>
@@ -374,33 +376,33 @@ export function Tickets() {
             hint="Enter 10 digits to check existing customers."
           />
 
-          {farmerLookup.loading ? <p className="text-sm text-muted">Checking customer...</p> : null}
+          {farmerLookup.loading ? <p className="text-sm text-muted">{tr('Checking customer...')}</p> : null}
 
           {farmerLookup.checked && farmerLookup.farmer ? (
             <div className="space-y-2 rounded-lg border border-brand bg-page p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wide text-brand">
-                  Existing customer
+                 {tr('Existing customer')}
                 </span>
                 <span className="text-xs text-muted">{farmerLookup.farmer.village}</span>
               </div>
               <p className="text-sm font-semibold text-ink">{farmerLookup.farmer.name}</p>
               <div className="grid gap-1 text-xs text-muted">
-                <p>Address: {fullAddress(farmerLookup.farmer.address, farmerLookup.farmer.village)}</p>
+                <p>{tr('Address:')}{' '}{fullAddress(farmerLookup.farmer.address, farmerLookup.farmer.village)}</p>
                 <p>
-                  Saved fields:{' '}
+                 {tr('Saved fields:')}:{' '}
                   {farmerLookup.farmer.fields?.length
-                    ? farmerLookup.farmer.fields.map((f) => `${f.name} (${f.acres} ac)`).join(', ')
-                    : 'None'}
+                    ? farmerLookup.farmer.fields.map((f) => `${f.name} (${tr('{n} ac', { n: f.acres })})`).join(', ')
+                    : tr('None')}
                 </p>
                 <p>
-                  Last booking:{' '}
+                 {tr('Last booking:')}:{' '}
                   {farmerLookup.farmer.last_booking
-                    ? `${farmerLookup.farmer.last_booking.booking_no} · ${farmerLookup.farmer.last_booking.service}`
-                    : 'None'}
+                    ? `${farmerLookup.farmer.last_booking.booking_no} · ${tr(farmerLookup.farmer.last_booking.service)}`
+                    : tr('None')}
                 </p>
                 <p className={`tabular-nums ${farmerLookup.farmer.pending_amount > 0 ? 'text-sm text-warn' : ''}`}>
-                  Pending payment: <strong>{money(farmerLookup.farmer.pending_amount)}</strong>
+                 {tr('Pending payment:')}{' '}<strong>{money(farmerLookup.farmer.pending_amount)}</strong>
                 </p>
               </div>
             </div>
@@ -409,12 +411,12 @@ export function Tickets() {
           {farmerLookup.checked && !farmerLookup.farmer ? (
             <div className="rounded-lg border border-line bg-page px-4 py-3">
               <span className="text-xs font-semibold uppercase tracking-wide text-warn">
-                New customer
+               {tr('New customer')}
               </span>
               <p className="mt-0.5 text-xs text-muted">
                 {callSource === 'missed_call'
-                  ? 'Phone number alone is enough for a missed call.'
-                  : 'Enter the caller name below.'}
+                  ? tr('Phone number alone is enough for a missed call.')
+                  : tr('Enter the caller name below.')}
               </p>
             </div>
           ) : null}
@@ -467,17 +469,17 @@ export function Tickets() {
                 resetCallForm();
               }}
             >
-              Cancel
+             {tr('Cancel')}
             </Button>
             <Button kind="main" type="submit" loading={savingCall}>
-              Save call
+             {tr('Save call')}
             </Button>
           </div>
         </form>
       </Panel>
 
       {/* Ticket Detail Panel */}
-      <Panel open={Boolean(selectedId)} title={ticket ? `Ticket #${ticket.id}` : 'Ticket'} onClose={closeDetail}>
+      <Panel open={Boolean(selectedId)} title={ticket ? tr('Ticket #{id}', { id: ticket.id }) : 'Ticket'} onClose={closeDetail}>
         {detailApi.loading ? <Loading /> : null}
         {detailApi.error ? <ErrorBox error={detailApi.error} onRetry={detailApi.reload} /> : null}
 
@@ -493,18 +495,18 @@ export function Tickets() {
               </div>
               <div className="flex flex-wrap gap-2 pt-1 text-xs text-muted">
                 <span className="rounded border border-line bg-card px-2 py-0.5 text-ink">
-                  {ticket.existing_customer ? 'Existing customer' : 'New customer'}
+                  {ticket.existing_customer ? tr('Existing customer') : tr('New customer')}
                 </span>
                 <span className="rounded border border-line bg-card px-2 py-0.5 capitalize text-ink">
-                  {ticket.reason}
+                  {tr(ticket.reason)}
                 </span>
                 <span className="rounded border border-line bg-card px-2 py-0.5 text-ink">
-                  {SOURCE_LABELS[ticket.source] || ticket.source}
+                  {tr(SOURCE_LABELS[ticket.source] || ticket.source)}
                 </span>
               </div>
               {ticket.follow_up_on ? (
                 <p className="pt-1 text-xs text-muted">
-                  Next follow-up: <span className="font-medium text-ink">{date(ticket.follow_up_on)}</span>
+                 {tr('Next follow-up:')}{' '}<span className="font-medium text-ink">{date(ticket.follow_up_on)}</span>
                 </p>
               ) : null}
             </div>
@@ -514,13 +516,13 @@ export function Tickets() {
                 className="w-full"
                 onClick={() => navigate(`/app/bookings?new=1&ticket=${ticket.id}&phone=${ticket.phone}`)}
               >
-                Make booking
+               {tr('Make booking')}
               </Button>
             </div>
             {ticket.has_account ? <FarmerPin key={ticket.id} phoneNumber={ticket.phone} /> : null}
 
             <div className="space-y-3">
-              <h4 className="text-sm font-semibold text-ink">Notes history</h4>
+              <h4 className="text-sm font-semibold text-ink">{tr('Notes history')}</h4>
               {ticket.notes?.length ? (
                 <div className="space-y-2">
                   {ticket.notes.map((n) => (
@@ -531,12 +533,12 @@ export function Tickets() {
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted">No notes yet.</p>
+                <p className="text-sm text-muted">{tr('No notes yet.')}</p>
               )}
             </div>
 
             <form onSubmit={handleAddNote} className="space-y-4 border-t border-line pt-4">
-              <h4 className="text-sm font-semibold text-ink">Add note</h4>
+              <h4 className="text-sm font-semibold text-ink">{tr('Add note')}</h4>
               <TextArea
                 label="Note"
                 value={noteText}
@@ -554,7 +556,7 @@ export function Tickets() {
                     onChange={() => setNoteNext('follow_up')}
                     className="accent-brand"
                   />
-                  <span>Follow up again</span>
+                  <span>{tr('Follow up again')}</span>
                 </label>
                 <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-card px-3 py-2.5 text-sm">
                   <input
@@ -565,7 +567,7 @@ export function Tickets() {
                     onChange={() => setNoteNext('close')}
                     className="accent-brand"
                   />
-                  <span>Close ticket</span>
+                  <span>{tr('Close ticket')}</span>
                 </label>
               </div>
 
@@ -580,7 +582,7 @@ export function Tickets() {
               ) : null}
 
               <Button kind="main" type="submit" loading={savingNote} className="w-full">
-                {noteNext === 'close' ? 'Save note & close' : 'Save note'}
+                {noteNext === 'close' ? tr('Save note & close') : tr('Save note')}
               </Button>
             </form>
           </div>

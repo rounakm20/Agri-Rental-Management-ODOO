@@ -16,11 +16,16 @@ import {
 } from '../../components/index.js';
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { date, money, phone, seasonName, todayISO } from '../../lib/format.js';
+import { tr, useAppLang } from '../../lib/lang.js';
 import { useApi } from '../../lib/useApi.js';
 
 const REAL = { real: REAL_STAFF_BOOKINGS };
 
+// 'Seed Drill (DR-1001)' with the machine in the chosen language
+const itemLabel = (label) => label.replace(/^[^(]+(?= \()/, (name) => tr(name));
+
 export function Bills() {
+  useAppLang();
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState('due');
@@ -83,7 +88,7 @@ export function Bills() {
       return;
     }
     if (amt > bill.due) {
-      toast(`Payment cannot be more than due amount (${money(bill.due)})`, 'bad');
+      toast(tr('Payment cannot be more than due amount ({amount})', { amount: money(bill.due) }), 'bad');
       return;
     }
 
@@ -154,7 +159,7 @@ export function Bills() {
         {owing.length > 0 ? (
           <section className="rounded-lg border border-butter-deep bg-butter p-4">
             <p className="text-sm font-medium text-ink">
-              {owing.length} {owing.length === 1 ? 'farmer' : 'farmers'} still to pay
+              {tr(owing.length === 1 ? '{n} farmer still to pay' : '{n} farmers still to pay', { n: owing.length })}
             </p>
             <p className="text-3xl font-bold tabular-nums text-brand">{money(owing.reduce((sum, f) => sum + f.due, 0))}</p>
             <ul className="mt-2 flex flex-wrap gap-2">
@@ -177,12 +182,12 @@ export function Bills() {
           />
           <div className="w-full sm:w-56">
             <select
-              aria-label="Filter by village"
+              aria-label={tr('Filter by village')}
               value={villageFilter}
               onChange={(e) => handleVillageChange(e.target.value)}
               className="block min-h-11 w-full rounded-lg border border-line bg-card px-3 text-sm text-ink md:min-h-10"
             >
-              <option value="">All villages</option>
+              <option value="">{tr('All villages')}</option>
               {villages.map((v) => (
                 <option key={v} value={v}>
                   {v}
@@ -211,7 +216,7 @@ export function Bills() {
       {/* Bill Detail Panel */}
       <Panel
         open={Boolean(selectedId)}
-        title={bill ? `Bill — ${bill.farmer?.name}` : 'Bill'}
+        title={bill ? tr('Bill — {name}', { name: bill.farmer?.name }) : 'Bill'}
         onClose={() => {
           setSelectedId(null);
           setPayAmount('');
@@ -235,15 +240,15 @@ export function Bills() {
 
               <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3 text-center">
                 <div>
-                  <p className="text-xs text-muted">Total</p>
+                  <p className="text-xs text-muted">{tr('Total')}</p>
                   <p className="text-sm font-semibold tabular-nums text-ink">{money(bill.total)}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted">Paid</p>
+                  <p className="text-xs text-muted">{tr('Paid')}</p>
                   <p className="text-sm font-semibold tabular-nums text-good">{money(bill.paid)}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted">Due</p>
+                  <p className="text-xs text-muted">{tr('Due')}</p>
                   <p className={`text-sm font-semibold tabular-nums ${bill.due > 0 ? 'text-warn' : 'text-good'}`}>
                     {money(bill.due)}
                   </p>
@@ -255,25 +260,25 @@ export function Bills() {
               {bill.due > 0 ? (
                 <Button loading={reminding} onClick={handleRemind}>
                   <Send className="h-4 w-4" aria-hidden="true" />
-                  Send reminder
+                 {tr('Send reminder')}
                 </Button>
               ) : null}
               <Button onClick={handleCopyLink}>
                 <Copy className="h-4 w-4" aria-hidden="true" />
-                Copy bill link
+               {tr('Copy bill link')}
               </Button>
             </div>
 
             {/* Jobs */}
             <div className="space-y-2">
-              <h4 className="text-sm font-semibold text-ink">Jobs</h4>
+              <h4 className="text-sm font-semibold text-ink">{tr('Jobs')}</h4>
               <div className="divide-y divide-line rounded-lg border border-line bg-card">
                 {(bill.items || []).map((item) => (
                   <div key={item.id} className="flex items-start justify-between gap-3 px-4 py-3 text-sm">
                     <div>
-                      <p className="font-medium text-ink">{item.label}</p>
+                      <p className="font-medium text-ink">{itemLabel(item.label)}</p>
                       <p className="text-xs text-muted">
-                        {date(item.date)} · {item.quantity} {item.unit} × {money(item.price)}
+                        {date(item.date)} · {item.quantity} {tr(item.unit)} × {money(item.price)}
                       </p>
                     </div>
                     <span className="shrink-0 font-medium tabular-nums text-ink">
@@ -286,13 +291,13 @@ export function Bills() {
 
             {/* Payments */}
             <div className="space-y-2">
-              <h4 className="text-sm font-semibold text-ink">Payments</h4>
+              <h4 className="text-sm font-semibold text-ink">{tr('Payments')}</h4>
               {bill.payments?.length ? (
                 <div className="divide-y divide-line rounded-lg border border-line bg-card">
                   {bill.payments.map((p) => (
                     <div key={p.id} className="flex items-center justify-between px-4 py-3 text-sm">
                       <div>
-                        <p className="font-medium uppercase text-ink">{p.method}</p>
+                        <p className="font-medium uppercase text-ink">{tr(p.method)}</p>
                         <p className="text-xs text-muted">{date(p.paid_on)}</p>
                       </div>
                       <span className="font-medium tabular-nums text-good">{money(p.amount)}</span>
@@ -300,14 +305,14 @@ export function Bills() {
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted">No payments recorded yet.</p>
+                <p className="text-sm text-muted">{tr('No payments recorded yet.')}</p>
               )}
             </div>
 
             {/* Add Payment */}
             {bill.due > 0 ? (
               <form onSubmit={handleAddPayment} className="space-y-3 border-t border-line pt-4">
-                <h4 className="text-sm font-semibold text-ink">Add payment</h4>
+                <h4 className="text-sm font-semibold text-ink">{tr('Add payment')}</h4>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Input
                     label="Amount (₹)"
@@ -316,7 +321,7 @@ export function Bills() {
                     max={bill.due}
                     value={payAmount}
                     onChange={(e) => setPayAmount(e.target.value)}
-                    placeholder={`Max ${bill.due}`}
+                    placeholder={tr('Max {n}', { n: bill.due })}
                   />
                   <Select
                     label="Method"
@@ -336,7 +341,7 @@ export function Bills() {
                   onChange={(e) => setPayDate(e.target.value)}
                 />
                 <Button kind="main" type="submit" loading={savingPay} className="w-full">
-                  Record payment
+                 {tr('Record payment')}
                 </Button>
               </form>
             ) : null}

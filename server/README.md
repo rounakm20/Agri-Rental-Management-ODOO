@@ -37,6 +37,8 @@ npm run dev
 
 `db:setup` creates the database and tables. `db:seed` adds the demo logins, services, land units, machines, operators, small tools and spare part names. Both are safe to run again. After getting new code, run both once more, because it may need new tables.
 
+For more people to log in as, run `npm run db:dummy-team`. It adds 5 operators and 2 staff who all start with one PIN, prints the list, and gives them that PIN back when you run it again. It works only with a database on this laptop, and a real server does not start with these logins.
+
 `npm test` clears the database in `TEST_DATABASE_URL`, so never point it at the real one.
 
 To put the app on the internet, see `DEPLOY.md` in the main folder. It starts `production.js`, never `db:seed`.

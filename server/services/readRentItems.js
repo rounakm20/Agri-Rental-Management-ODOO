@@ -25,14 +25,15 @@ export async function readRentItems(db, chosen) {
     if (seen.has(key)) throw new UserError(400, 'The same machine is in the list twice');
     seen.add(key);
 
+    if (days && hours) throw new UserError(400, 'Choose for how many days or hours');
     if (service.price_per !== 'day') {
       items.push({
         service_id, label: service.name, price: service.price, uses_land: true,
-        hours: service.price_per === 'hour' ? hours : null,
+        days, hours, // helps staff to plan, a price per acre does not change with it
       });
       continue;
     }
-    if (Boolean(days) === Boolean(hours)) throw new UserError(400, 'Choose for how many days or hours');
+    if (!days && !hours) throw new UserError(400, 'Choose for how many days or hours');
     if (hours && !service.hour_price) throw new UserError(400, 'This tool can only be rented by the day');
     if (tool_name) {
       const model = models.find((m) => m.name === tool_name);

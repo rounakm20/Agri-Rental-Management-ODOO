@@ -3,6 +3,7 @@ import { Send } from 'lucide-react';
 import { Button, Empty, ErrorBox, Input, Loading, Page, useToast } from '../../components/index.js';
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { cleanPhone, dateTime, phone } from '../../lib/format.js';
+import { tr, useAppLang } from '../../lib/lang.js';
 import { useApi } from '../../lib/useApi.js';
 
 const REAL = { real: REAL_STAFF_BOOKINGS };
@@ -47,14 +48,14 @@ function TestChat({ phoneNumber, options, onSent }) {
       >
         <div className="min-w-0 flex-1">
           <Input
-            aria-label="Write as the farmer"
+            aria-label={tr('Write as the farmer')}
             placeholder="Write as the farmer, for example Hi"
             maxLength={1000}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
         </div>
-        <Button kind="main" type="submit" loading={sending} aria-label="Send">
+        <Button kind="main" type="submit" loading={sending} aria-label={tr('Send')}>
           <Send className="h-4 w-4" aria-hidden="true" />
         </Button>
       </form>
@@ -63,6 +64,7 @@ function TestChat({ phoneNumber, options, onSent }) {
 }
 
 export function Messages() {
+  useAppLang();
   const { data, loading, error, reload } = useApi('/messages', { ...REAL, every: 5000 });
   const mode = useApi(REAL_STAFF_BOOKINGS ? '/message-mode' : null, REAL).data?.mode;
   const [newPhone, setNewPhone] = useState('');
@@ -120,19 +122,18 @@ export function Messages() {
       {mode === 'fake' ? (
         <div className="mb-4 flex flex-col gap-3 rounded-lg border border-butter-deep bg-butter p-4 lg:flex-row lg:items-center lg:justify-between">
           <p className="text-sm text-ink">
-            <strong>Test mode:</strong> nothing is sent on WhatsApp. Enter a number and write “Hi” as the farmer to try the
-            booking chat.
+            <strong>{tr('Test mode:')}</strong>{' '}{tr('nothing is sent on WhatsApp. Enter a number and write “Hi” as the farmer to try the booking chat.')}
           </p>
           <form onSubmit={startTest} className="flex shrink-0 gap-2">
             <Input
-              aria-label="Farmer number for a test chat"
+              aria-label={tr('Farmer number for a test chat')}
               inputMode="numeric"
               placeholder="10-digit number"
               value={newPhone}
               onChange={(e) => setNewPhone(e.target.value)}
             />
             <Button kind="main" type="submit" disabled={cleanPhone(newPhone).length !== 10}>
-              Start chat
+              {tr('Start chat')}
             </Button>
           </form>
         </div>
@@ -150,7 +151,7 @@ export function Messages() {
           {/* People list */}
           <div className="border-b border-line md:border-b-0 md:border-r">
             <div className="border-b border-line bg-page px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">
-              Conversations
+              {tr('Conversations')}
             </div>
             <div className="max-h-48 divide-y divide-line overflow-y-auto md:max-h-[70vh]">
               {threads.map((t) => {
@@ -165,12 +166,12 @@ export function Messages() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-medium text-ink">{t.name}</span>
+                      <span className="truncate text-sm font-medium text-ink">{tr(t.name)}</span>
                       <span className="shrink-0 text-[11px] tabular-nums text-muted">
                         {phone(t.phone)}
                       </span>
                     </div>
-                    <p className="mt-1 line-clamp-1 text-xs text-muted">{t.lastText}</p>
+                    <p className="mt-1 line-clamp-1 text-xs text-muted">{tr(t.lastText)}</p>
                   </button>
                 );
               })}
@@ -183,11 +184,11 @@ export function Messages() {
               <>
                 <div className="flex items-center justify-between border-b border-line bg-page px-4 py-3">
                   <div>
-                    <p className="text-sm font-semibold text-ink">{activeThread.name}</p>
+                    <p className="text-sm font-semibold text-ink">{tr(activeThread.name)}</p>
                     <p className="text-xs tabular-nums text-muted">{phone(activeThread.phone)}</p>
                   </div>
                   <span className="rounded border border-line bg-card px-2 py-0.5 text-xs text-muted">
-                    Auto-refresh 5s
+                    {tr('Auto-refresh 5s')}
                   </span>
                 </div>
 
@@ -219,7 +220,7 @@ export function Messages() {
                             >
                               <span>{dateTime(msg.created_at)}</span>
                               {out && msg.status ? (
-                                <span className="capitalize">· {msg.status === 'saved' ? 'Not sent (test)' : msg.status}</span>
+                                <span className="capitalize">· {msg.status === 'saved' ? tr('Not sent (test)') : tr(msg.status)}</span>
                               ) : null}
                             </div>
                             {msg.error ? <p className="mt-1 text-xs">{msg.error}</p> : null}
@@ -237,13 +238,13 @@ export function Messages() {
                   />
                 ) : (
                   <div className="border-t border-line bg-page px-4 py-2.5 text-center text-xs text-muted">
-                    Read-only WhatsApp log. Replies are logged automatically.
+                    {tr('Read-only WhatsApp log. Replies are logged automatically.')}
                   </div>
                 )}
               </>
             ) : (
               <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted">
-                Select a conversation
+                {tr('Select a conversation')}
               </div>
             )}
           </div>

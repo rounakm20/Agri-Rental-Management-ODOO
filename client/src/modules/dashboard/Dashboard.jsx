@@ -24,6 +24,7 @@ import {
 } from '../../components/index.js';
 import { REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { money } from '../../lib/format.js';
+import { tr, useAppLang } from '../../lib/lang.js';
 import { useApi } from '../../lib/useApi.js';
 
 const REAL = { real: REAL_STAFF_BOOKINGS };
@@ -49,6 +50,7 @@ function downloadCSV(period, data) {
 }
 
 export function Dashboard() {
+  useAppLang();
   const navigate = useNavigate();
   const [period, setPeriod] = useState('season');
   const { data, loading, error, reload } = useApi(`/dashboard?period=${period}`, REAL);
@@ -86,7 +88,7 @@ export function Dashboard() {
       actions={
         <Button kind="main" disabled={!data} onClick={() => downloadCSV(period, data)}>
           <Download className="h-4 w-4" aria-hidden="true" />
-          Download CSV
+          {tr('Download CSV')}
         </Button>
       }
     >
@@ -131,8 +133,8 @@ export function Dashboard() {
                         }}
                       />
                       <Legend wrapperStyle={{ fontSize: '12px' }} />
-                      <Bar dataKey="income" name="Income" fill="#0F3C65" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="cost" name="Cost" fill="#C98A1B" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="income" name={tr('Income')} fill="#0F3C65" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="cost" name={tr('Cost')} fill="#C98A1B" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -154,7 +156,7 @@ export function Dashboard() {
 
               <div>
                 <Card title="Pending by village">
-                  <p className="mb-3 text-xs text-muted">Click a village to view due bills.</p>
+                  <p className="mb-3 text-xs text-muted">{tr('Click a village to view due bills.')}</p>
                   <Table
                     columns={villageCols}
                     rows={data.by_village || []}

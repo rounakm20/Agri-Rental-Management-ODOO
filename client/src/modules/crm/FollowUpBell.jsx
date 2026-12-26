@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { Bell } from 'lucide-react';
 import { REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { phone } from '../../lib/format.js';
+import { tr, useAppLang } from '../../lib/lang.js';
 import { useApi } from '../../lib/useApi.js';
 
 const CHANGED = 'dharti-follow-ups';
@@ -10,6 +11,7 @@ const CHANGED = 'dharti-follow-ups';
 export const followUpsChanged = () => window.dispatchEvent(new Event(CHANGED));
 
 export default function FollowUpBell() {
+  useAppLang();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const boxRef = useRef(null);
@@ -48,7 +50,7 @@ export default function FollowUpBell() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label={`Due follow-ups (${items.length})`}
+        aria-label={tr('Due follow-ups ({n})', { n: items.length })}
         className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-card text-ink transition-colors duration-150 hover:bg-page"
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
@@ -62,13 +64,13 @@ export default function FollowUpBell() {
       {open ? (
         <div className="absolute right-0 top-12 z-40 w-80 max-w-[90vw] rounded-lg border border-line bg-card">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
-            <p className="text-sm font-semibold text-ink">Due follow-ups</p>
-            <span className="text-xs tabular-nums text-muted">{items.length} due</span>
+            <p className="text-sm font-semibold text-ink">{tr('Due follow-ups')}</p>
+            <span className="text-xs tabular-nums text-muted">{tr('{n} due', { n: items.length })}</span>
           </div>
 
           {items.length === 0 ? (
             <div className="px-4 py-6 text-center text-sm text-muted">
-              No follow-ups due right now.
+             {tr('No follow-ups due right now.')}
             </div>
           ) : (
             <div className="max-h-80 divide-y divide-line overflow-y-auto">
@@ -89,7 +91,7 @@ export default function FollowUpBell() {
                     </span>
                   </div>
                   <p className="mt-1 line-clamp-2 text-xs text-muted">
-                    {ticket.last_note || 'No note added'}
+                    {ticket.last_note || tr('No note added')}
                   </p>
                 </button>
               ))}

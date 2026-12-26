@@ -91,6 +91,17 @@ test('one request with several things makes one ticket and one bill', async () =
   expect((await call(null, 'GET', `/public/slip/${data.track_token}`)).data.total).toBe(6990);
 });
 
+test('every machine can have a time, and it never changes a price per acre', async () => {
+  const { status, data } = await rent([
+    { service_id: 1, days: 2 }, { service_id: 2, hours: 4 }, { service_id: 4, tool_name: SPRAYER, hours: 2 }, { service_id: 4, tool_name: 'Power Weeder', days: 3 },
+  ]);
+  expect(status).toBe(201);
+  const { items, by_meter } = (await call(null, 'GET', `/public/slip/${data.track_token}`)).data;
+  expect(items.map((i) => [i.days, i.hours, i.amount])).toEqual([[2, null, null], [null, 4, 2790], [null, 2, 120], [3, null, 900]]);
+  expect(by_meter).toBe(true);
+  expect((await rent([{ service_id: 2, hours: 4, days: 1 }])).status).toBe(400);
+});
+
 test('without expected hours the bill says the meter decides', async () => {
   const { data } = await rent([{ service_id: 1 }]);
   expect((await call(null, 'GET', `/public/slip/${data.track_token}`)).data).toMatchObject({ by_meter: true, total: 0, deposit: 0 });

@@ -15,11 +15,13 @@ import {
 } from '../../components/index.js';
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { dateTime, money } from '../../lib/format.js';
+import { tr, useAppLang } from '../../lib/lang.js';
 import { useApi } from '../../lib/useApi.js';
 
 const REAL = { real: REAL_STAFF_BOOKINGS };
 
 export function Repairs() {
+  useAppLang();
   const toast = useToast();
   const [tab, setTab] = useState('breakdowns');
 
@@ -152,7 +154,7 @@ export function Repairs() {
               setFixingItem(r);
             }}
           >
-            Mark fixed
+           {tr('Mark fixed')}
           </Button>
         ) : (
           '—'
@@ -169,9 +171,9 @@ export function Repairs() {
       label: 'Status',
       render: (r) =>
         r.overdue_by > 0 ? (
-          <span className="font-medium text-bad">Overdue by {r.overdue_by} hrs</span>
+          <span className="font-medium text-bad">{tr('Overdue by {n} hrs', { n: r.overdue_by })}</span>
         ) : (
-          <span className="text-good">OK</span>
+          <span className="text-good">{tr('OK')}</span>
         ),
     },
     {
@@ -185,7 +187,7 @@ export function Repairs() {
             setServicingItem(r);
           }}
         >
-          Mark done
+         {tr('Mark done')}
         </Button>
       ),
     },
@@ -226,7 +228,7 @@ export function Repairs() {
             setPartStock(String(r.stock));
           }}
         >
-          Edit stock
+         {tr('Edit stock')}
         </Button>
       ),
     },
@@ -238,7 +240,7 @@ export function Repairs() {
       actions={
         <Button kind="main" onClick={() => setReportOpen(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          Report breakdown
+         {tr('Report breakdown')}
         </Button>
       }
     >
@@ -304,9 +306,9 @@ export function Repairs() {
             onChange={(e) => setRepNote(e.target.value)}
           />
           <div className="flex justify-end gap-2 pt-2">
-            <Button onClick={() => setReportOpen(false)}>Cancel</Button>
+            <Button onClick={() => setReportOpen(false)}>{tr('Cancel')}</Button>
             <Button kind="main" type="submit" loading={saving}>
-              Save report
+             {tr('Save report')}
             </Button>
           </div>
         </form>
@@ -315,7 +317,7 @@ export function Repairs() {
       {/* Fix Breakdown Panel */}
       <Panel
         open={Boolean(fixingItem)}
-        title={fixingItem ? `Fix — ${fixingItem.resource?.name}` : 'Mark fixed'}
+        title={fixingItem ? tr('Fix — {name}', { name: fixingItem.resource?.name }) : 'Mark fixed'}
         onClose={() => setFixingItem(null)}
       >
         <form onSubmit={handleFixBreakdown} className="space-y-4">
@@ -333,9 +335,9 @@ export function Repairs() {
             placeholder="Parts replaced or work done..."
           />
           <div className="flex justify-end gap-2 pt-2">
-            <Button onClick={() => setFixingItem(null)}>Cancel</Button>
+            <Button onClick={() => setFixingItem(null)}>{tr('Cancel')}</Button>
             <Button kind="main" type="submit" loading={saving}>
-              Mark fixed
+             {tr('Mark fixed')}
             </Button>
           </div>
         </form>
@@ -344,7 +346,7 @@ export function Repairs() {
       {/* Service Done Panel */}
       <Panel
         open={Boolean(servicingItem)}
-        title={servicingItem ? `Service — ${servicingItem.resource?.name}` : 'Service done'}
+        title={servicingItem ? tr('Service — {name}', { name: servicingItem.resource?.name }) : 'Service done'}
         onClose={() => setServicingItem(null)}
       >
         <form onSubmit={handleServiceDone} className="space-y-4">
@@ -362,9 +364,9 @@ export function Repairs() {
             placeholder="Oil changed, filters replaced..."
           />
           <div className="flex justify-end gap-2 pt-2">
-            <Button onClick={() => setServicingItem(null)}>Cancel</Button>
+            <Button onClick={() => setServicingItem(null)}>{tr('Cancel')}</Button>
             <Button kind="main" type="submit" loading={saving}>
-              Mark service done
+             {tr('Mark service done')}
             </Button>
           </div>
         </form>
@@ -373,7 +375,7 @@ export function Repairs() {
       {/* Edit Spare Part Panel */}
       <Panel
         open={Boolean(editingPart)}
-        title={editingPart ? `Update stock — ${editingPart.name}` : 'Update stock'}
+        title={editingPart ? tr('Update stock — {name}', { name: editingPart.name }) : 'Update stock'}
         onClose={() => setEditingPart(null)}
       >
         <form onSubmit={handleSavePartStock} className="space-y-4">
@@ -385,9 +387,9 @@ export function Repairs() {
             onChange={(e) => setPartStock(e.target.value)}
           />
           <div className="flex justify-end gap-2 pt-2">
-            <Button onClick={() => setEditingPart(null)}>Cancel</Button>
+            <Button onClick={() => setEditingPart(null)}>{tr('Cancel')}</Button>
             <Button kind="main" type="submit" loading={saving}>
-              Save stock
+             {tr('Save stock')}
             </Button>
           </div>
         </form>

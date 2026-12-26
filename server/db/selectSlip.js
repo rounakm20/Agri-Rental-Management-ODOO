@@ -21,7 +21,7 @@ export async function findSlip(pool, trackToken) {
   const [{ name, village, address, created_at }] = rows;
   const items = rows.map((row) => ({
     booking_no: row.booking_no, service: row.service, tool_name: row.tool_name, status: row.status,
-    wanted_on: row.wanted_on, ...estimate(row),
+    wanted_on: row.wanted_on, days: row.days, hours: row.hours, ...estimate(row),
   }));
   const kept = items.filter((item) => item.status !== 'cancelled');
   const tools = rows.filter((row) => row.price_per === 'day' && row.status !== 'cancelled').length;

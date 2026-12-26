@@ -49,6 +49,11 @@ export function SlipBill({ token, lang, t }) {
                     {money(item.rate)}
                     {item.quantity ? '' : ` / ${serviceUnitText(item.unit, lang)}`}
                   </p>
+                  {!item.tool_name && (item.hours || item.days) ? (
+                    <p className="text-sm tabular-nums text-muted">
+                      {t.timeWanted}: {item.hours ? `${item.hours} ${t.unitHour}` : `${item.days} ${t.unitDay}`}
+                    </p>
+                  ) : null}
                 </div>
                 <p className="shrink-0 text-right text-base font-semibold tabular-nums text-ink">
                   {cancelled ? t.trackOther.cancelled : item.amount === null ? t.byMeter : money(item.amount)}

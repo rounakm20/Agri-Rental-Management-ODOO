@@ -13,12 +13,17 @@ import { useApi } from '../../lib/useApi.js';
 import { AccountLink } from './AccountLink.jsx';
 import { PublicHeader } from './PublicHeader.jsx';
 import { RentItems } from './RentItems.jsx';
+import { RentTimes } from './RentTimes.jsx';
 import { SlipBill } from './SlipBill.jsx';
 import { serviceDisplayName, serviceUnitText, unitDisplayName } from './text.js';
 import { useLang } from './useLang.js';
 
 const MAX_ITEMS = 10; // as on the server
 const LAST_STEP = 5;
+const NO_TIME = { time: '', unit: 'hours' };
+
+const isTime = ({ time, unit }) => isWhole(time, unit === 'hours' ? HOURS_MAX : DAYS_MAX);
+const sentTime = ({ time, unit }) => (time === '' ? null : { [unit]: Number(time) });
 
 function SummaryRow({ label, children }) {
   return (
@@ -42,8 +47,8 @@ export function Rent() {
   const mineApi = useApi(isFarmer ? '/my/bookings' : null);
 
   const [step, setStep] = useState(1);
-  const [machines, setMachines] = useState({}); // service id: expected hours, may be empty
-  const [tools, setTools] = useState({}); // tool name: how many
+  const [machines, setMachines] = useState({}); // service id: { time, unit }, the time may be empty
+  const [tools, setTools] = useState({}); // tool name: { count, time, unit }
   const [form, setForm] = useState({
     district: fromUrl('district'),
     unit: fromUrl('unit'),
@@ -53,8 +58,6 @@ export function Rent() {
     pincode: '',
     address_line: '',
     crop: '',
-    time_unit: 'days',
-    time: fromUrl('days') || '1',
     wanted_on: todayISO(),
     name: '',
     phone: '',
@@ -89,7 +92,7 @@ export function Rent() {
   // The machine chosen on the landing page is already ticked
   const wantedId = wantedService && wantedService.price_per !== 'day' ? wantedService.id : null;
   useEffect(() => {
-    if (wantedId) setMachines((prev) => (wantedId in prev ? prev : { ...prev, [wantedId]: '' }));
+    if (wantedId) setMachines((prev) => (wantedId in prev ? prev : { ...prev, [wantedId]: NO_TIME }));
   }, [wantedId]);
 
   // Start on a known district and unit
@@ -104,12 +107,11 @@ export function Rent() {
   }, [units]);
 
   const chosenMachines = services.filter((s) => s.id in machines);
-  const chosenTools = Object.entries(tools).filter(([, count]) => count > 0);
-  const itemCount = chosenMachines.length + chosenTools.reduce((sum, [, count]) => sum + count, 0);
+  const chosenTools = Object.entries(tools).filter(([, tool]) => tool.count > 0);
+  const toolCount = chosenTools.reduce((sum, [, tool]) => sum + tool.count, 0);
+  const itemCount = chosenMachines.length + toolCount;
   const needsLand = chosenMachines.length > 0;
   const hasTools = chosenTools.length > 0;
-  const byHour = form.time_unit === 'hours' && Boolean(toolService?.hour_price);
-  const toolTime = byHour ? { hours: Number(form.time) } : { days: Number(form.time) };
 
   const districtOptions = [...new Set(units.map((u) => u.district))].map((d) => ({ value: d, label: d }));
   const unitOptions = units
@@ -121,16 +123,16 @@ export function Rent() {
   // What each line will cost, for the last step
   const lines = [
     ...chosenMachines.map((s) => ({
-      key: s.id, name: serviceDisplayName(s, lang), count: 1, ...estimate({ ...s, acres, hours: Number(machines[s.id]) || null }),
+      key: s.id, name: serviceDisplayName(s, lang), count: 1, ...estimate({ ...s, acres, ...sentTime(machines[s.id]) }), wanted: machines[s.id],
     })),
-    ...chosenTools.map(([name, count]) => {
-      const one = estimate({ ...toolService, ...toolTime });
+    ...chosenTools.map(([name, tool]) => {
+      const { count } = tool;
+      const one = estimate({ ...toolService, ...sentTime(tool) });
       return { key: name, name: count > 1 ? `${name} × ${count}` : name, count, ...one, amount: one.amount * count };
     }),
   ];
   const total = lines.reduce((sum, l) => sum + (l.amount || 0), 0);
   const someByMeter = lines.some((l) => l.amount === null);
-  const toolCount = chosenTools.reduce((sum, [, count]) => sum + count, 0);
 
   const clearError = (key) => setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
   const setField = (key, value) => {
@@ -147,12 +149,14 @@ export function Rent() {
     clearError('items');
     setMachines((prev) => {
       const { [id]: _old, ...rest } = prev;
-      return id in prev ? rest : { ...prev, [id]: '' };
+      return id in prev ? rest : { ...prev, [id]: NO_TIME };
     });
   };
   const setTool = (name, count) => {
     clearError('items');
-    setTools((prev) => ({ ...prev, [name]: Math.max(0, count) }));
+    setTools((prev) => ({
+      ...prev, [name]: { time: fromUrl('days') || '1', unit: 'days', ...prev[name], count: Math.max(0, count) },
+    }));
   };
 
   const findErrors = (n) => {
@@ -160,9 +164,6 @@ export function Rent() {
     if (n === 1) {
       if (itemCount === 0) found.items = t.errSelectMachine;
       else if (itemCount > MAX_ITEMS) found.items = t.errTooManyItems;
-      else if (Object.entries(machines).some(([id, h]) => services.some((s) => String(s.id) === id && s.price_per === 'hour') && h !== '' && !isWhole(h, HOURS_MAX))) {
-        found.items = t.errHours;
-      }
     }
     if (n === 2) {
       if (!form.district) found.district = t.errDistrict;
@@ -173,9 +174,17 @@ export function Rent() {
         if (!form.unit) found.unit = t.errUnit;
         if (!(Number(form.amount) >= 0.01 && Number(form.amount) <= 10000)) found.amount = t.errAmount;
       }
-      if (hasTools && !isWhole(form.time, byHour ? HOURS_MAX : DAYS_MAX)) found.time = byHour ? t.errHours : t.errDays;
     }
-    if (n === 3 && (!form.wanted_on || form.wanted_on < todayISO())) found.wanted_on = t.errDate;
+    if (n === 3) {
+      if (!form.wanted_on || form.wanted_on < todayISO()) found.wanted_on = t.errDate;
+      const times = {};
+      const check = (key, wanted) => {
+        if (!isTime(wanted)) times[key] = wanted.unit === 'hours' ? t.errHours : t.errDays;
+      };
+      for (const s of chosenMachines) if (machines[s.id].time !== '') check(s.id, machines[s.id]);
+      for (const [name, tool] of chosenTools) check(name, tool);
+      if (Object.keys(times).length > 0) found.times = times;
+    }
     if (n === 4) {
       if (!isName(form.name.trim())) found.name = t.errName;
       if (!isPhone(cleanPhone(form.phone))) found.phone = t.errPhone;
@@ -228,9 +237,11 @@ export function Rent() {
         items: [
           ...chosenMachines.map((s) => ({
             service_id: s.id,
-            ...(s.price_per === 'hour' && machines[s.id] ? { hours: Number(machines[s.id]) } : null),
+            ...sentTime(machines[s.id]),
           })),
-          ...chosenTools.map(([tool_name, quantity]) => ({ service_id: toolService.id, tool_name, quantity, ...toolTime })),
+          ...chosenTools.map(([tool_name, tool]) => ({
+            service_id: toolService.id, tool_name, quantity: tool.count, ...sentTime(tool),
+          })),
         ],
       });
       setConfirmation(res);
@@ -249,7 +260,7 @@ export function Rent() {
     setErrors({});
     setMachines({});
     setTools({});
-    setForm((prev) => ({ ...prev, amount: '', crop: '', time: '1', wanted_on: todayISO(), note: '' }));
+    setForm((prev) => ({ ...prev, amount: '', crop: '', wanted_on: todayISO(), note: '' }));
   };
 
   if (confirmation) {
@@ -354,10 +365,7 @@ export function Rent() {
                     machines={machines}
                     tools={tools}
                     onMachine={toggleMachine}
-                    onHours={(id, h) => {
-                      clearError('items');
-                      setMachines((prev) => ({ ...prev, [id]: h }));
-                    }}
+                    full={itemCount >= MAX_ITEMS}
                     onTool={setTool}
                     startOpen={hasTools || wantedService?.price_per === 'day'}
                     lang={lang}
@@ -410,42 +418,31 @@ export function Rent() {
                     </div>
                   ) : null}
 
-                  {hasTools ? (
-                    <div className="space-y-4 border-t border-line pt-4">
-                      <h3 className="text-base font-semibold text-ink">{t.toolTime}</h3>
-                      {toolService.hour_price ? (
-                        <div className="grid grid-cols-2 gap-2">
-                          {[['hours', t.forHours, toolService.hour_price, t.unitHour], ['days', t.forDays, toolService.price, t.unitDay]].map(
-                            ([value, label, price, unit]) => (
-                              <button
-                                key={value}
-                                type="button"
-                                aria-pressed={form.time_unit === value}
-                                onClick={() => setField('time_unit', value)}
-                                className={`min-h-14 cursor-pointer rounded-lg border-2 px-2 text-base font-semibold transition-colors duration-150 ${
-                                  form.time_unit === value ? 'border-brand bg-butter text-brand' : 'border-line bg-card text-ink hover:border-brand'
-                                }`}
-                              >
-                                {label}
-                                <span className="block text-sm font-normal text-muted">{money(price)} / {unit}</span>
-                              </button>
-                            )
-                          )}
-                        </div>
-                      ) : null}
-                      <Input
-                        label={byHour ? t.hours : t.days}
-                        hint={byHour ? t.hoursHint : undefined}
-                        inputMode="numeric"
-                        {...bind('time', (v) => typedDigits(v, byHour ? 2 : 3))}
-                      />
-                    </div>
-                  ) : null}
                 </>
               ) : null}
 
               {step === 3 ? (
-                <Input label={t.wantedOn} type="date" min={todayISO()} hint={t.dateHint} {...bind('wanted_on')} />
+                <>
+                  <Input label={t.wantedFrom} type="date" min={todayISO()} hint={t.dateHint} {...bind('wanted_on')} />
+                  <RentTimes
+                    chosenMachines={chosenMachines}
+                    machines={machines}
+                    chosenTools={chosenTools}
+                    toolService={toolService}
+                    toolKind={(name) => toolsApi.data?.find((tool) => tool.name === name)?.kind}
+                    onMachineTime={(id, wanted) => {
+                      clearError('times');
+                      setMachines((prev) => ({ ...prev, [id]: wanted }));
+                    }}
+                    onToolTime={(name, wanted) => {
+                      clearError('times');
+                      setTools((prev) => ({ ...prev, [name]: wanted }));
+                    }}
+                    timeErrors={errors.times || {}}
+                    lang={lang}
+                    t={t}
+                  />
+                </>
               ) : null}
 
               {step === 4 ? (
@@ -468,6 +465,11 @@ export function Rent() {
                               ? `${number(l.quantity)} ${serviceUnitText(l.unit, lang)} × ${money(l.rate)}`
                               : `${money(l.rate)} / ${serviceUnitText(l.unit, lang)}`}
                           </p>
+                          {l.wanted?.time ? (
+                            <p className="text-sm tabular-nums text-muted">
+                              {t.timeWanted}: {l.wanted.time} {l.wanted.unit === 'hours' ? t.unitHour : t.unitDay}
+                            </p>
+                          ) : null}
                         </div>
                         <p className="shrink-0 text-base font-semibold tabular-nums text-ink">
                           {l.amount === null ? t.byMeter : money(l.amount)}

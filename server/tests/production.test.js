@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { createApp } from '../app.js';
 import { createPool } from '../db/connection.js';
 import { addFirstOwner, checkNoDemoLogins } from '../db/firstOwner.js';
+import { seedDummyTeam } from '../db/seedDummyTeam.js';
 import { seedUsers } from '../db/seedUsers.js';
 import { setupDatabase } from '../db/setupDatabase.js';
 import { addStartData } from '../db/startData.js';
@@ -47,6 +48,17 @@ test('the first owner is added once, and only with a PIN that is hard to guess',
 test('a database with demo logins is refused', async () => {
   await checkNoDemoLogins(pool);
   await seedUsers(pool);
+  await expect(checkNoDemoLogins(pool)).rejects.toThrow('demo login');
+});
+
+test('the dummy team starts with one PIN, gets it back, and is refused on a real server', async () => {
+  await seedDummyTeam(pool);
+  await pool.query("UPDATE users SET pin_hash = 'x', must_change_pin = false WHERE phone = '9000000011'");
+  await seedDummyTeam(pool);
+  const count = async (sql) => (await pool.query(`SELECT count(*)::int AS n FROM ${sql}`)).rows[0].n;
+  expect(await count("users WHERE role = 'operator' AND must_change_pin")).toBe(5);
+  expect(await count("users WHERE role = 'staff' AND must_change_pin")).toBe(2);
+  expect(await count("resources WHERE type = 'operator'")).toBe(5);
   await expect(checkNoDemoLogins(pool)).rejects.toThrow('demo login');
 });
 

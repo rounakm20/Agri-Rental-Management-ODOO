@@ -4,6 +4,7 @@ import { Button, Card, ErrorBox, Input, Panel, Select, Status, Table, TOOL_KINDS
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { number } from '../../lib/format.js';
 import { PLACE_MAX, typedDigits } from '../../lib/limits.js';
+import { tr } from '../../lib/lang.js';
 import { useApi } from '../../lib/useApi.js';
 
 const REAL = { real: REAL_STAFF_BOOKINGS };
@@ -106,7 +107,7 @@ export function MachinesTab() {
     <div className="space-y-6">
       <Card
         title="Machines"
-        actions={<Button kind="main" onClick={() => open('machine')}><Plus className="h-4 w-4" aria-hidden="true" />Add machine</Button>}
+        actions={<Button kind="main" onClick={() => open('machine')}><Plus className="h-4 w-4" aria-hidden="true" />{tr('Add machine')}</Button>}
       >
         <Table
           rows={machinesApi.data || []}
@@ -116,16 +117,16 @@ export function MachinesTab() {
           empty="No machines yet"
           columns={[
             { key: 'name', label: 'Machine', render: (r) => <span className="font-medium text-ink">{r.name}</span> },
-            { key: 'type', label: 'Kind', render: (r) => typeLabel(r.type) },
-            { key: 'current_meter', label: 'Meter', align: 'right', render: (r) => (r.current_meter === null ? '—' : `${number(r.current_meter, 1)} hr`) },
+            { key: 'type', label: 'Kind', render: (r) => tr(typeLabel(r.type)) },
+            { key: 'current_meter', label: 'Meter', align: 'right', render: (r) => (r.current_meter === null ? '—' : tr('{n} hr', { n: number(r.current_meter, 1) })) },
             { key: 'active', label: 'Status', render: (r) => <Status value={r.active ? 'active' : 'inactive'} /> },
             {
               key: 'actions', label: 'Actions', align: 'right',
               render: (r) => (
                 <div className="flex justify-end gap-2">
-                  <Button onClick={() => open(r)}>Rename</Button>
+                  <Button onClick={() => open(r)}>{tr('Rename')}</Button>
                   <Button kind={r.active ? 'danger' : 'plain'} loading={busyId === r.id} onClick={() => toggle(r)}>
-                    {r.active ? 'Remove' : 'Use again'}
+                    {r.active ? tr('Remove') : tr('Use again')}
                   </Button>
                 </div>
               ),
@@ -136,7 +137,7 @@ export function MachinesTab() {
 
       <Card
         title="Small tools"
-        actions={<Button kind="main" onClick={() => open('tool')}><Plus className="h-4 w-4" aria-hidden="true" />Add tool</Button>}
+        actions={<Button kind="main" onClick={() => open('tool')}><Plus className="h-4 w-4" aria-hidden="true" />{tr('Add tool')}</Button>}
       >
         {toolsApi.error ? <ErrorBox error={toolsApi.error} onRetry={toolsApi.reload} /> : null}
         <ul className="grid gap-2 sm:grid-cols-2">
@@ -150,7 +151,7 @@ export function MachinesTab() {
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-sm text-muted">Write the code, such as T-01, on the real tool. Then it is easy to find the right one.</p>
+        <p className="mt-3 text-sm text-muted">{tr('Write the code, such as T-01, on the real tool. Then it is easy to find the right one.')}</p>
       </Card>
 
       <Panel open={panel === 'machine' || Boolean(renaming)} title={renaming ? 'Rename machine' : 'Add machine'} onClose={() => setPanel(null)}>
@@ -161,7 +162,7 @@ export function MachinesTab() {
               value={type}
               onChange={(e) => setForm((p) => ({ ...p, type: e.target.value }))}
               options={[
-                ...types.map((t) => ({ value: t.type, label: `${typeLabel(t.type)} (for ${t.services})` })),
+                ...types.map((t) => ({ value: t.type, label: tr('{type} (for {services})', { type: tr(typeLabel(t.type)), services: t.services.split(', ').map((s) => tr(s)).join(', ') }) })),
                 { value: NEW, label: '+ A new kind of machine' },
               ]}
             />
@@ -178,7 +179,7 @@ export function MachinesTab() {
                 options={[{ value: 'no', label: 'No, it runs on its own' }, { value: 'yes', label: 'Yes, a tractor pulls or drives it' }]}
                 {...bind('needs_tractor')}
               />
-              <p className="text-sm text-muted">Farmers can book it as soon as you save. An operator always goes with it.</p>
+              <p className="text-sm text-muted">{tr('Farmers can book it as soon as you save. An operator always goes with it.')}</p>
             </div>
           ) : null}
           <Input label="Name and number plate" placeholder="e.g. Swaraj 744 (MP-09-XY-1234)" maxLength={PLACE_MAX} {...bind('name')} />
@@ -189,14 +190,14 @@ export function MachinesTab() {
             </div>
           ) : null}
           {error ? <ErrorBox error={error} /> : null}
-          <Button kind="main" type="submit" loading={saving} className="w-full">Save</Button>
+          <Button kind="main" type="submit" loading={saving} className="w-full">{tr('Save')}</Button>
         </form>
       </Panel>
 
       <Panel open={panel === 'tool'} title="Add small tool" onClose={() => setPanel(null)}>
         <form onSubmit={saveTool} className="space-y-4">
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium text-ink">Picture</legend>
+            <legend className="mb-1.5 text-sm font-medium text-ink">{tr('Picture')}</legend>
             <div className="grid grid-cols-4 gap-2">
               {TOOL_KINDS.map((kind) => (
                 <button
@@ -209,7 +210,7 @@ export function MachinesTab() {
                   }`}
                 >
                   <ToolArt kind={kind} />
-                  {kind}
+                  {tr(kind)}
                 </button>
               ))}
             </div>
@@ -223,7 +224,7 @@ export function MachinesTab() {
             onChange={(e) => setTool((p) => ({ ...p, count: typedDigits(e.target.value, 2) }))}
           />
           {error ? <ErrorBox error={error} /> : null}
-          <Button kind="main" type="submit" loading={saving} className="w-full">Save</Button>
+          <Button kind="main" type="submit" loading={saving} className="w-full">{tr('Save')}</Button>
         </form>
       </Panel>
     </div>
