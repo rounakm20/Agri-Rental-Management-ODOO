@@ -1,4 +1,5 @@
 import { createPool } from './connection.js';
+import { seedParts } from './seedParts.js';
 import { seedResources } from './seedResources.js';
 import { seedServices } from './seedServices.js';
 import { seedTools } from './seedTools.js';
@@ -9,5 +10,6 @@ await seedUsers(pool);
 await seedServices(pool);
 await seedResources(pool);
 await seedTools(pool);
+await seedParts(pool);
 await pool.end();
-console.log('Demo users, services, land units, machines, operators and tools are ready');
+console.log('Demo users, services, land units, machines, operators, tools and spare parts are ready');

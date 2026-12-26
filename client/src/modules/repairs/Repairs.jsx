@@ -13,18 +13,20 @@ import {
   TextArea,
   useToast,
 } from '../../components/index.js';
-import { api } from '../../lib/api.js';
+import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { dateTime, money } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
+
+const REAL = { real: REAL_STAFF_BOOKINGS };
 
 export function Repairs() {
   const toast = useToast();
   const [tab, setTab] = useState('breakdowns');
 
-  const repairsApi = useApi('/repairs');
-  const serviceDueApi = useApi('/service-due');
-  const sparePartsApi = useApi('/spare-parts');
-  const resourcesApi = useApi('/resources');
+  const repairsApi = useApi('/repairs', REAL);
+  const serviceDueApi = useApi('/service-due', REAL);
+  const sparePartsApi = useApi('/spare-parts', REAL);
+  const resourcesApi = useApi('/resources', REAL);
 
   const machines = (resourcesApi.data || []).filter((r) => r.type !== 'operator');
 
@@ -59,7 +61,7 @@ export function Repairs() {
       await api('POST', '/breakdowns', {
         resource_id: Number(repResourceId),
         note: repNote.trim(),
-      });
+      }, REAL);
       toast('Breakdown reported');
       setReportOpen(false);
       setRepNote('');
@@ -79,7 +81,7 @@ export function Repairs() {
       await api('POST', `/repairs/${fixingItem.id}/fix`, {
         note: fixNote.trim(),
         cost: Number(fixCost || 0),
-      });
+      }, REAL);
       toast('Marked as fixed');
       setFixingItem(null);
       setFixNote('');
@@ -101,7 +103,7 @@ export function Repairs() {
         resource_id: servicingItem.resource.id,
         cost: Number(svcCost || 0),
         note: svcNote.trim(),
-      });
+      }, REAL);
       toast('Service marked done');
       setServicingItem(null);
       setSvcCost('');
@@ -121,7 +123,7 @@ export function Repairs() {
     try {
       await api('PATCH', `/spare-parts/${editingPart.id}`, {
         stock: Number(partStock),
-      });
+      }, REAL);
       toast('Stock updated');
       setEditingPart(null);
       sparePartsApi.reload();

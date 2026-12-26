@@ -232,7 +232,7 @@ export function JobDetail() {
         booking_id: job.id,
         litres,
         cost,
-      });
+      }, REAL);
       toast(t.dieselSaved);
       setDieselForm((prev) => ({ ...prev, litres: '', cost: '' }));
       setDieselOpen(false);
@@ -256,10 +256,11 @@ export function JobDetail() {
         resource_id: Number(breakdownForm.resource_id),
         booking_id: job.id,
         note,
-      });
+      }, REAL);
       toast(t.breakdownSaved, 'warn');
       setBreakdownForm((prev) => ({ ...prev, note: '' }));
       setBreakdownOpen(false);
+      await jobsApi.reload(); // a job that had not started goes back to the office
     } catch (err) {
       setBreakdownError(err?.message || 'Could not report breakdown');
     } finally {
@@ -571,8 +572,8 @@ export function JobDetail() {
             </Card>
           ) : null}
 
-          {/* Diesel and breakdowns are still demo only, so not shown with real jobs */}
-          <div className={REAL_STAFF_BOOKINGS ? 'hidden' : 'grid gap-3 sm:grid-cols-2'}>
+          {/* Extra field actions */}
+          <div className="grid gap-3 sm:grid-cols-2">
             <Button kind="plain" onClick={() => setDieselOpen(true)}>
               <Fuel className="h-4 w-4" aria-hidden="true" />
               <span>{t.addDiesel}</span>

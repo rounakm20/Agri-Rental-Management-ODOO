@@ -9,6 +9,8 @@ Built so far:
 - Bookings for owner and staff: `POST /api/bookings` for a booking on the phone, `GET /api/bookings`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id` to confirm or cancel
 - Schedule for owner and staff: `GET /api/resources`, `GET /api/schedule?date=`, `GET /api/free-resources`, `POST /api/jobs`, `PUT /api/jobs/:booking_id`, `POST /api/schedule/block`
 - Small tools for owner and staff: `GET /api/tools`, `POST /api/tool-rentals`, `POST /api/tool-rentals/:id/return`, `POST /api/tools/:id/fixed`
+- Repairs for owner and staff: `GET /api/repairs`, `POST /api/repairs/:id/fix`, `GET /api/service-due`, `POST /api/service-done`, `GET /api/spare-parts`, `PATCH /api/spare-parts/:id`
+- Breakdowns and diesel, for operators too: `POST /api/breakdowns`, `POST /api/diesel`
 - Operator's own jobs: `GET /api/my-jobs?date=`, `POST /api/jobs/:booking_id/start`, `/finish` (with a photo) and `/confirm`
 - Staff settle a complaint: `POST /api/jobs/:booking_id/resolve`
 - Bills for owner and staff: `GET /api/bills?status=&village=`, `GET /api/bills/:id`, `POST /api/bills/:id/payments`
@@ -40,7 +42,7 @@ In `client/.env` keep `VITE_USE_MOCK=true` and switch on the parts you want. All
 
 With both on, the staff Bookings page shows the saved bookings, and staff can confirm or cancel them. Confirming puts a booking at the end of the queue for its machine. The Schedule page then gives it the machines, an operator and a time.
 
-The operator then sees the job on My Jobs, and the finished work goes to the Bills page. Messages, Repairs, Insights and Dashboard still show demo data.
+The operator then sees the job on My Jobs, and the finished work goes to the Bills page. Messages, Insights and Dashboard still show demo data.
 
 A booking also has `contact_name`, `village` and `note`, which are not in the API contract. They hold what the farmer typed on the form.
 
@@ -72,7 +74,7 @@ An operator sees and changes only jobs where they are in the schedule. For any o
 - `finish` works out the amount: hours without the stuck time, or acres, times the price. It also saves the real end time on the board, unless the next job already has that time.
 - When the farmer agrees, or staff settle a complaint, the job goes on the bill and the booking becomes `billed`.
 - Photos are saved in `uploads/` (not in Git) under a random name, up to 5 MB. Only owner, staff and operators can open them. `UPLOAD_DIR` changes the folder.
-- Diesel and breakdowns are not built yet, so those two buttons are hidden when real data is on.
+- Starting a job early also moves its start on the board to that moment.
 
 ## Bills and payments
 
@@ -89,6 +91,12 @@ Not built yet: payment reminders (they need WhatsApp, so the button is hidden wi
 Rent is days × price and the late fee is late days × price. Both go on the farmer's bill when the tool comes back. Damage is cut from the ₹1,000 deposit, and only what is above it goes on the bill. The deposit itself is cash in hand and is not a payment on the bill.
 
 A tool that comes back with "Broken" in its condition stays aside until staff press "Mark repaired" (`/tools/:id/fixed`, not in the API contract). A tool given without a booking has no booking to check, so the farmer's account does not show a bill with such a line.
+
+## Breakdowns and service
+
+`services/breakdown.js` does this in one transaction: save the repair, take the machine's coming jobs off the board, put those bookings back in the queue at their old place, and block the machine until the end of tomorrow. A job that is running stays, so the operator can finish it with the meter reading. Staff get a follow-up due today for each farmer, because WhatsApp messages are not built yet. "Mark fixed" frees the machine at once.
+
+Service counts engine hours from the first job, for tractors and the harvester. The hours between services in `db/seedParts.js` are examples. Spare parts start at 0 in stock, so fill in the real count.
 
 ## No double booking
 

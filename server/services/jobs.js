@@ -47,16 +47,27 @@ async function saveWork(db, { bookingId, booking, job, work }) {
 // The engine meter is on the tractor or the harvester
 const saveMeter = (db, bookingId, meter) =>
   db.query(
-    `UPDATE resources SET current_meter = $2
+    `UPDATE resources SET current_meter = $2, last_service_meter = coalesce(last_service_meter, $2)
      WHERE type IN ('tractor', 'harvester')
        AND id IN (SELECT resource_id FROM schedule WHERE booking_id = $1)`,
     [bookingId, meter]
+  );
+
+// Same lock order as in bookMachines.js, so the two never wait for each other forever
+const lockMachines = (db, bookingId) =>
+  db.query(
+    `SELECT id FROM resources WHERE id IN (SELECT resource_id FROM schedule WHERE booking_id = $1)
+     ORDER BY id FOR UPDATE`,
+    [bookingId]
   );
 
 export function startJob(pool, { bookingId, operatorId, startMeter }) {
   return transaction(pool, async (db) => {
     await lockJob(db, { bookingId, operatorId, needs: 'scheduled' });
     await db.query('INSERT INTO job_details (booking_id, start_meter) VALUES ($1, $2)', [bookingId, startMeter]);
+    await lockMachines(db, bookingId);
+    await saveMeter(db, bookingId, startMeter);
+    await saveRealTime(db, 'UPDATE schedule SET starts_at = now() WHERE booking_id = $1 AND starts_at > now()', bookingId);
     await setStatus(db, bookingId, 'in_progress');
   });
 }
@@ -68,27 +79,22 @@ export function finishJob(pool, { bookingId, operatorId, work, photo }) {
     await db.query('UPDATE job_details SET stuck_reason = $2, photo = $3, finished_at = now() WHERE booking_id = $1', [
       bookingId, work.stuck_reason, photo,
     ]);
-    // Same lock order as in bookMachines.js, so the two never wait for each other forever
-    await db.query(
-      `SELECT id FROM resources WHERE id IN (SELECT resource_id FROM schedule WHERE booking_id = $1)
-       ORDER BY id FOR UPDATE`,
-      [bookingId]
-    );
+    await lockMachines(db, bookingId);
     await saveMeter(db, bookingId, work.end_meter);
-    await saveRealEnd(db, bookingId);
+    await saveRealTime(db, 'UPDATE schedule SET ends_at = now() WHERE booking_id = $1 AND starts_at < now()', bookingId);
     await setStatus(db, bookingId, 'finished');
   });
 }
 
-// The board then shows the real end. If the next job already has that time, or the
-// work was done before its planned start, the planned time stays.
-async function saveRealEnd(db, bookingId) {
-  await db.query('SAVEPOINT real_end');
+// The board then shows when the work really started and ended. If another job already
+// has that time, the planned time stays.
+async function saveRealTime(db, change, bookingId) {
+  await db.query('SAVEPOINT real_time');
   try {
-    await db.query('UPDATE schedule SET ends_at = now() WHERE booking_id = $1 AND starts_at < now()', [bookingId]);
+    await db.query(change, [bookingId]);
   } catch (err) {
     if (err.code !== OVERLAP) throw err;
-    await db.query('ROLLBACK TO SAVEPOINT real_end');
+    await db.query('ROLLBACK TO SAVEPOINT real_time');
   }
 }
 
