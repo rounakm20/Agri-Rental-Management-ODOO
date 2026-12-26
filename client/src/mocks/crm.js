@@ -374,7 +374,7 @@ export default [
       }
 
       const now = new Date().toISOString();
-      const followUp = source === 'missed_call' ? todayISO() : addDaysISO(todayISO(), 3);
+      const followUp = body?.follow_up_on || addDaysISO(todayISO(), 3);
       const initialNote = note || (source === 'missed_call' ? 'Missed call logged.' : 'Call logged.');
 
       const ticket = {

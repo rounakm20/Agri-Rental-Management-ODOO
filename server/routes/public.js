@@ -4,10 +4,9 @@ import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { SELECT_BILL, withoutPhone } from '../db/selectBill.js';
 import { TRACK_COLUMNS, TRACK_TABLES } from '../db/selectTrack.js';
+import { todayInIndia } from '../services/days.js';
 import { farmerInput, requiredText } from '../services/farmerInput.js';
 import { saveRentRequest } from '../services/saveRentRequest.js';
-
-const todayInIndia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 const optionalText = (max) => z.string().trim().max(max, { error: 'This text is too long' }).default('');
 
@@ -63,7 +62,7 @@ export function publicRoutes(pool) {
     const input = rentInput.safeParse(req.body ?? {});
     if (!input.success) return wrongInput(input.error.issues[0].message);
 
-    const found = await pool.query('SELECT id, price, price_per FROM services WHERE id = $1', [
+    const found = await pool.query('SELECT id, name, price, price_per FROM services WHERE id = $1', [
       input.data.service_id,
     ]);
     const service = found.rows[0];
@@ -91,6 +90,7 @@ export function publicRoutes(pool) {
       crop: isTool ? '' : input.data.crop,
       acres,
       price: service.price,
+      service_name: service.name,
       user_id: req.user?.role === 'farmer' ? req.user.id : null,
       track_token: randomBytes(16).toString('base64url'),
     });

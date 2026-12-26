@@ -3,6 +3,10 @@ import { z } from 'zod';
 import { findBooking, SELECT_BOOKING } from '../db/selectBooking.js';
 import { transaction } from '../db/transaction.js';
 import { allow } from '../middleware/allow.js';
+import { todayInIndia } from '../services/days.js';
+import { createPhoneBooking } from '../services/phoneBooking.js';
+import { readInput } from '../services/readInput.js';
+import { closeTicket } from '../services/tickets.js';
 
 const STATUSES = ['requested', 'confirmed', 'scheduled', 'in_progress', 'finished', 'billed', 'disputed', 'cancelled'];
 
@@ -18,6 +22,19 @@ const listInput = z.object({
   service_id: idInput.optional(),
 });
 const changeInput = z.object({ status: z.enum(Object.keys(CHANGE_FROM)) });
+
+const id = (error) => z.int32({ error }).positive({ error });
+const daysError = 'Enter between 1 and 365 days';
+const phoneBookingInput = z.object({
+  farmer_id: id('Select a farmer'),
+  field_id: id('Select a saved field').nullish(),
+  service_id: id('Select a service'),
+  wanted_on: z.iso.date({ error: 'Please choose a date' })
+    .refine((day) => day >= todayInIndia(), { error: 'Choose today or a later date' }),
+  crop: z.string().trim().max(100, { error: 'This text is too long' }).default(''),
+  days: z.int({ error: daysError }).min(1, { error: daysError }).max(365, { error: daysError }).nullish(),
+  ticket_id: id('Ticket not found').nullish(),
+});
 
 export function bookingRoutes(pool) {
   const router = Router();
@@ -40,6 +57,11 @@ export function bookingRoutes(pool) {
     res.json(rows);
   });
 
+  router.post('/', async (req, res) => {
+    const bookingId = await createPhoneBooking(pool, readInput(phoneBookingInput, req.body));
+    res.status(201).json(await findBooking(pool, bookingId));
+  });
+
   router.get('/:id', async (req, res) => {
     const id = idInput.safeParse(req.params.id);
     const booking = id.success && (await findBooking(pool, id.data));
@@ -57,15 +79,19 @@ export function bookingRoutes(pool) {
     // A confirmed booking joins at the end of the queue, so nobody ahead loses their number.
     const { status } = input.data;
     const changed = await transaction(pool, async (db) => {
-      const { rowCount } = await db.query(
+      const { rows, rowCount } = await db.query(
         `UPDATE bookings
          SET status = $2, queue_at = CASE WHEN $2 = 'confirmed' THEN now() ELSE queue_at END
-         WHERE id = $1 AND status = ANY($3::text[])`,
+         WHERE id = $1 AND status = ANY($3::text[])
+         RETURNING ticket_id, booking_no`,
         [id.data, status, CHANGE_FROM[status]]
       );
       // A cancelled job gives its machines and operator back
       if (rowCount > 0 && status === 'cancelled') {
         await db.query('DELETE FROM schedule WHERE booking_id = $1', [id.data]);
+      }
+      if (rows[0]?.ticket_id) {
+        await closeTicket(db, rows[0].ticket_id, `Booking ${rows[0].booking_no} ${status}.`);
       }
       return rowCount > 0;
     });

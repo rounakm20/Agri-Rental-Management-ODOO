@@ -1,14 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Bell } from 'lucide-react';
+import { REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { phone } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
+
+const CHANGED = 'dharti-follow-ups';
+// Call after saving a ticket, so the number on the bell is right at once
+export const followUpsChanged = () => window.dispatchEvent(new Event(CHANGED));
 
 export default function FollowUpBell() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const boxRef = useRef(null);
-  const { data } = useApi('/follow-ups', { every: 60000 });
+  const { data, reload } = useApi('/follow-ups', { every: 60000, real: REAL_STAFF_BOOKINGS });
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+
+  useEffect(() => {
+    const onChanged = () => reloadRef.current();
+    window.addEventListener(CHANGED, onChanged);
+    return () => window.removeEventListener(CHANGED, onChanged);
+  }, []);
+
   const items = data || [];
 
   useEffect(() => {

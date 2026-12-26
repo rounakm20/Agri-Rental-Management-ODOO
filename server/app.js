@@ -4,6 +4,7 @@ import { loadUser, sessions } from './middleware/auth.js';
 import { authRoutes } from './routes/auth.js';
 import { billRoutes } from './routes/bills.js';
 import { bookingRoutes } from './routes/bookings.js';
+import { crmRoutes } from './routes/crm.js';
 import { jobRoutes } from './routes/jobs.js';
 import { myBillRoutes } from './routes/myBills.js';
 import { myBookingRoutes } from './routes/myBookings.js';
@@ -23,6 +24,7 @@ export function createApp(pool, extraRoutes) {
   app.use('/api/my/bills', myBillRoutes(pool));
   app.use('/api/bills', billRoutes(pool));
   app.use('/api/bookings', bookingRoutes(pool));
+  app.use('/api', crmRoutes(pool));
   app.use('/api', scheduleRoutes(pool));
   app.use('/api', jobRoutes(pool));
   if (extraRoutes) app.use('/api', extraRoutes);

@@ -2,11 +2,10 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { findBooking, SELECT_BOOKING } from '../db/selectBooking.js';
 import { allow } from '../middleware/allow.js';
+import { todayInIndia } from '../services/days.js';
 import { confirmJob, finishJob, resolveJob, startJob } from '../services/jobs.js';
 import { deletePhoto, photoForm, savePhoto } from '../services/photos.js';
-import { UserError } from '../services/userError.js';
-
-const todayInIndia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+import { readId, readInput } from '../services/readInput.js';
 
 // Forms with a photo send numbers as text. An empty box must not become 0.
 const amount = (error, max) =>
@@ -29,27 +28,17 @@ const confirmInput = z.object({ agreed: z.boolean({ error: 'Choose correct or no
 const resolveInput = z.object({ ...work, note: text.refine(Boolean, { error: 'Enter a settlement note' }) });
 const dateInput = z.object({ date: z.iso.date({ error: 'Choose a date' }).default(todayInIndia) });
 
-function read(schema, value) {
-  const input = schema.safeParse(value ?? {});
-  if (!input.success) throw new UserError(400, input.error.issues[0].message);
-  return input.data;
-}
-
 export function jobRoutes(pool) {
   const router = Router();
   const operator = allow('operator');
 
-  const bookingId = (req) => {
-    const id = z.coerce.number().pipe(z.int32().positive()).safeParse(req.params.booking_id);
-    if (!id.success) throw new UserError(404, 'Job not found');
-    return id.data;
-  };
+  const bookingId = (req) => readId(req.params.booking_id, 'Job not found');
   const own = (req) => ({ bookingId: bookingId(req), operatorId: req.user.id });
   const answer = async (res, id) => res.json(await findBooking(pool, id));
 
   // The operator's own jobs that touch this day in India
   router.get('/my-jobs', operator, async (req, res) => {
-    const { date } = read(dateInput, req.query);
+    const { date } = readInput(dateInput, req.query);
     const { rows } = await pool.query(
       `${SELECT_BOOKING}
        WHERE EXISTS (
@@ -65,13 +54,13 @@ export function jobRoutes(pool) {
 
   router.post('/jobs/:booking_id/start', operator, async (req, res) => {
     const job = own(req);
-    await startJob(pool, { ...job, startMeter: read(startInput, req.body).start_meter });
+    await startJob(pool, { ...job, startMeter: readInput(startInput, req.body).start_meter });
     await answer(res, job.bookingId);
   });
 
   router.post('/jobs/:booking_id/finish', operator, photoForm, async (req, res) => {
     const job = own(req);
-    const input = read(finishInput, req.body);
+    const input = readInput(finishInput, req.body);
     const photo = req.file ? await savePhoto(req.file.buffer) : null;
     try {
       await finishJob(pool, { ...job, work: input, photo });
@@ -84,13 +73,13 @@ export function jobRoutes(pool) {
 
   router.post('/jobs/:booking_id/confirm', operator, async (req, res) => {
     const job = own(req);
-    await confirmJob(pool, { ...job, ...read(confirmInput, req.body) });
+    await confirmJob(pool, { ...job, ...readInput(confirmInput, req.body) });
     await answer(res, job.bookingId);
   });
 
   router.post('/jobs/:booking_id/resolve', allow('owner', 'staff'), async (req, res) => {
     const id = bookingId(req);
-    const { note, ...agreedWork } = read(resolveInput, req.body);
+    const { note, ...agreedWork } = readInput(resolveInput, req.body);
     await resolveJob(pool, { bookingId: id, work: agreedWork, note });
     await answer(res, id);
   });

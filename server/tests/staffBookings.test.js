@@ -71,7 +71,7 @@ test("staff see the farmer's booking in the agreed shape", async () => {
     service: { id: 2, name: 'Seed Drill', price: 900, price_per: 'acre' },
     contact_name: 'Harish Sharma', village: 'Sanwer', note: 'Near the canal',
     crop: 'Wheat', wanted_on: today, days: null, price: 900, status: 'requested', queue_position: null,
-    ticket_id: null, starts_at: null, ends_at: null, resources: [], job: null,
+    ticket_id: expect.any(Number), starts_at: null, ends_at: null, resources: [], job: null,
   };
   expect((await call('staff', 'GET', '/bookings')).data).toEqual([expected]);
   expect((await call('owner', 'GET', `/bookings/${id}`)).data).toEqual(expected);

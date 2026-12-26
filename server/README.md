@@ -5,7 +5,8 @@ Built so far:
 - Login: `POST /api/login`, `GET /api/me`, `POST /api/logout`
 - Farmer's account: `POST /api/signup`, `GET /api/my/bookings`, `POST /api/my/bookings` to add an older booking
 - Farmer's booking without login: `GET /api/public/services`, `GET /api/public/land-units`, `POST /api/public/rent`, `GET /api/public/track/:token`
-- Bookings for owner and staff: `GET /api/bookings`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id` to confirm or cancel
+- CRM for owner and staff: `GET /api/farmers?phone=`, `POST /api/farmers`, `POST /api/farmers/:id/fields`, `GET /api/tickets`, `GET /api/tickets/:id`, `POST /api/tickets`, `POST /api/tickets/:id/notes`, `GET /api/follow-ups`
+- Bookings for owner and staff: `POST /api/bookings` for a booking on the phone, `GET /api/bookings`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id` to confirm or cancel
 - Schedule for owner and staff: `GET /api/resources`, `GET /api/schedule?date=`, `GET /api/free-resources`, `POST /api/jobs`, `PUT /api/jobs/:booking_id`, `POST /api/schedule/block`
 - Operator's own jobs: `GET /api/my-jobs?date=`, `POST /api/jobs/:booking_id/start`, `/finish` (with a photo) and `/confirm`
 - Staff settle a complaint: `POST /api/jobs/:booking_id/resolve`
@@ -38,7 +39,7 @@ In `client/.env` keep `VITE_USE_MOCK=true` and switch on the parts you want. All
 
 With both on, the staff Bookings page shows the saved bookings, and staff can confirm or cancel them. Confirming puts a booking at the end of the queue for its machine. The Schedule page then gives it the machines, an operator and a time.
 
-The operator then sees the job on My Jobs, and the finished work goes to the Bills page. Tickets, Messages, Tools, Repairs, Insights and Dashboard still show demo data.
+The operator then sees the job on My Jobs, and the finished work goes to the Bills page. Messages, Tools, Repairs, Insights and Dashboard still show demo data.
 
 A booking also has `contact_name`, `village` and `note`, which are not in the API contract. They hold what the farmer typed on the form.
 
@@ -54,6 +55,14 @@ There is no OTP, so an account does not prove whose phone number it is. That is 
 - One made without login is added with its secret track link, and only if it has the same phone number. A booking number is not enough, because the numbers are easy to guess.
 
 There is no way to reset a forgotten PIN yet.
+
+## Calls and follow-ups
+
+A ticket is a call, a missed call or a website request. For a missed call the number is enough. If the number is a saved farmer, the ticket is linked to them and shows "Existing".
+
+- The follow-up is 3 days later (`FOLLOW_UP_DAYS` in `services/tickets.js`). `GET /api/follow-ups` gives open tickets due today or earlier, by the date in India, and the bell on the website shows them.
+- To see the bell at once, for example in a demo, choose today in "Remind me on" when adding a call. `follow_up_on` in `POST /api/tickets` is not in the API contract.
+- `POST /api/public/rent` also makes a ticket. Confirming or cancelling that booking closes it. A booking made from a ticket closes the ticket too.
 
 ## Operator's jobs
 

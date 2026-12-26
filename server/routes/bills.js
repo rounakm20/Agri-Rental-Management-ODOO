@@ -3,9 +3,9 @@ import { z } from 'zod';
 import { SELECT_BILL } from '../db/selectBill.js';
 import { transaction } from '../db/transaction.js';
 import { allow } from '../middleware/allow.js';
+import { todayInIndia } from '../services/days.js';
+import { readId, readInput } from '../services/readInput.js';
 import { UserError } from '../services/userError.js';
-
-const todayInIndia = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
 const listInput = z.object({
   status: z.enum(['due', 'paid'], { error: 'Wrong filter' }).optional(),
@@ -20,21 +20,11 @@ const paymentInput = z.object({
     .refine((day) => day <= todayInIndia(), { error: 'The date cannot be in the future' }),
 });
 
-function read(schema, value) {
-  const input = schema.safeParse(value ?? {});
-  if (!input.success) throw new UserError(400, input.error.issues[0].message);
-  return input.data;
-}
-
 export function billRoutes(pool) {
   const router = Router();
   router.use(allow('owner', 'staff'));
 
-  const billId = (req) => {
-    const id = z.coerce.number().pipe(z.int32().positive()).safeParse(req.params.id);
-    if (!id.success) throw new UserError(404, 'Bill not found');
-    return id.data;
-  };
+  const billId = (req) => readId(req.params.id, 'Bill not found');
   const findBill = async (db, id) => {
     const { rows } = await db.query(`${SELECT_BILL} WHERE b.id = $1`, [id]);
     if (!rows[0]) throw new UserError(404, 'Bill not found');
@@ -42,7 +32,7 @@ export function billRoutes(pool) {
   };
 
   router.get('/', async (req, res) => {
-    const { status = null, village = '' } = read(listInput, req.query);
+    const { status = null, village = '' } = readInput(listInput, req.query);
     const { rows } = await pool.query(
       `${SELECT_BILL}
        WHERE ($1::text IS NULL OR (i.total > p.paid) = ($1 = 'due'))
@@ -57,7 +47,7 @@ export function billRoutes(pool) {
 
   router.post('/:id/payments', async (req, res) => {
     const id = billId(req);
-    const { amount, method, paid_on } = read(paymentInput, req.body);
+    const { amount, method, paid_on } = readInput(paymentInput, req.body);
     const bill = await transaction(pool, async (db) => {
       // Locked first, so two payments at the same moment cannot go over the due amount
       await db.query('SELECT id FROM bills WHERE id = $1 FOR UPDATE', [id]);

@@ -16,9 +16,12 @@ import {
   TextArea,
   useToast,
 } from '../../components/index.js';
-import { api } from '../../lib/api.js';
+import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { cleanPhone, date, dateTime, money, phone, todayISO } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
+import { followUpsChanged } from './FollowUpBell.jsx';
+
+const REAL = { real: REAL_STAFF_BOOKINGS };
 
 function addDays(base, days) {
   const [y, m, d] = base.split('-').map(Number);
@@ -71,7 +74,7 @@ export function Tickets() {
     return `/tickets?${sp.toString()}`;
   }, [tab, search]);
 
-  const ticketsApi = useApi(query);
+  const ticketsApi = useApi(query, { ...REAL, every: REAL_STAFF_BOOKINGS ? 30000 : 0 });
 
   // Add call form state
   const [callPhone, setCallPhone] = useState('');
@@ -79,6 +82,7 @@ export function Tickets() {
   const [callReason, setCallReason] = useState('booking');
   const [callName, setCallName] = useState('');
   const [callNote, setCallNote] = useState('');
+  const [callFollowUp, setCallFollowUp] = useState(() => addDays(todayISO(), 3));
   const [farmerLookup, setFarmerLookup] = useState({ loading: false, checked: false, farmer: null });
   const [savingCall, setSavingCall] = useState(false);
 
@@ -92,7 +96,7 @@ export function Tickets() {
 
     let cancelled = false;
     setFarmerLookup({ loading: true, checked: false, farmer: null });
-    api('GET', `/farmers?phone=${digits}`)
+    api('GET', `/farmers?phone=${digits}`, undefined, REAL)
       .then((farmer) => {
         if (cancelled) return;
         setFarmerLookup({ loading: false, checked: true, farmer });
@@ -114,6 +118,7 @@ export function Tickets() {
     setCallReason('booking');
     setCallName('');
     setCallNote('');
+    setCallFollowUp(addDays(todayISO(), 3));
     setFarmerLookup({ loading: false, checked: false, farmer: null });
   };
 
@@ -137,8 +142,11 @@ export function Tickets() {
         reason: callReason,
         source: callSource,
         note: callNote.trim(),
-      });
-      toast('Call saved');
+        follow_up_on: callFollowUp,
+      }, REAL);
+      toast(`Call saved. Reminder on ${date(callFollowUp)}`);
+      followUpsChanged();
+      setTab(callFollowUp <= todayISO() ? 'due' : 'open'); // where the new ticket is
       setAddOpen(false);
       resetCallForm();
       ticketsApi.reload();
@@ -150,7 +158,7 @@ export function Tickets() {
   };
 
   // Ticket detail state
-  const detailApi = useApi(selectedId ? `/tickets/${selectedId}` : null);
+  const detailApi = useApi(selectedId ? `/tickets/${selectedId}` : null, REAL);
   const [noteText, setNoteText] = useState('');
   const [noteNext, setNoteNext] = useState('follow_up');
   const [followUpOn, setFollowUpOn] = useState(() => addDays(todayISO(), 3));
@@ -182,7 +190,8 @@ export function Tickets() {
         note: noteText.trim(),
         next: noteNext,
         follow_up_on: noteNext === 'follow_up' ? followUpOn : null,
-      });
+      }, REAL);
+      followUpsChanged();
       toast(noteNext === 'close' ? 'Ticket closed' : 'Note saved');
       setNoteText('');
       detailApi.reload();
@@ -374,6 +383,15 @@ export function Tickets() {
             onChange={(e) => setCallNote(e.target.value)}
           />
 
+          <Input
+            label="Remind me on"
+            type="date"
+            min={todayISO()}
+            value={callFollowUp}
+            onChange={(e) => setCallFollowUp(e.target.value || addDays(todayISO(), 3))}
+            hint="The bell shows it on this day. Normally after 3 days."
+          />
+
           <div className="flex justify-end gap-2 pt-2">
             <Button
               onClick={() => {
@@ -486,6 +504,7 @@ export function Tickets() {
                 <Input
                   label="Follow-up date"
                   type="date"
+                  min={todayISO()}
                   value={followUpOn}
                   onChange={(e) => setFollowUpOn(e.target.value)}
                 />

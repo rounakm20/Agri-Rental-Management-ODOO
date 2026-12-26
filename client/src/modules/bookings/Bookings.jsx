@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { ArrowUp, Plus } from 'lucide-react';
 import {
   Button,
@@ -27,8 +27,8 @@ const SOURCE_LABELS = {
   whatsapp: 'WhatsApp',
 };
 
-// Bookings from the database. Tools, moving up the queue and booking by phone are not
-// in the backend yet, so those buttons are hidden with real data.
+// Bookings from the database. Tools and moving up the queue are not in the backend yet,
+// so those buttons are hidden with real data.
 const REAL = { real: REAL_STAFF_BOOKINGS };
 
 export function Bookings() {
@@ -38,8 +38,8 @@ export function Bookings() {
 
   const [tab, setTab] = useState('requested');
   const [serviceFilter, setServiceFilter] = useState('');
-  const [newOpen, setNewOpen] = useState(() => !REAL_STAFF_BOOKINGS && searchParams.get('new') === '1');
-  const [ticketId] = useState(() => searchParams.get('ticket') || '');
+  const [newOpen, setNewOpen] = useState(() => searchParams.get('new') === '1');
+  const ticketId = searchParams.get('ticket') || '';
   const [selectedId, setSelectedId] = useState(null);
 
   const servicesApi = useApi('/public/services');
@@ -75,7 +75,7 @@ export function Bookings() {
   const [creatingBooking, setCreatingBooking] = useState(false);
 
   useEffect(() => {
-    if (!REAL_STAFF_BOOKINGS && searchParams.get('new') === '1') {
+    if (searchParams.get('new') === '1') {
       setNewOpen(true);
     }
   }, [searchParams]);
@@ -88,7 +88,7 @@ export function Bookings() {
     }
     let cancelled = false;
     setFarmerState({ loading: true, checked: false, farmer: null });
-    api('GET', `/farmers?phone=${digits}`)
+    api('GET', `/farmers?phone=${digits}`, undefined, REAL)
       .then((farmer) => {
         if (cancelled) return;
         setFarmerState({ loading: false, checked: true, farmer });
@@ -142,7 +142,7 @@ export function Bookings() {
         name: newFarmerName.trim(),
         phone: cleanPhone(fPhone),
         village: newFarmerVillage.trim(),
-      });
+      }, REAL);
       setFarmerState({ loading: false, checked: true, farmer: created });
       setAddingField(true);
       toast('Farmer added');
@@ -166,7 +166,7 @@ export function Bookings() {
         district: activeDistrict,
         unit: activeUnit,
         amount: Number(fieldAmount),
-      });
+      }, REAL);
       const updatedFarmer = { ...farmer, fields: [...(farmer.fields || []), field] };
       setFarmerState({ loading: false, checked: true, farmer: updatedFarmer });
       setSelectedFieldId(String(field.id));
@@ -215,7 +215,7 @@ export function Bookings() {
         crop: isToolService ? '' : crop.trim(),
         days: isToolService ? Number(days) : null,
         ticket_id: ticketId ? Number(ticketId) : null,
-      });
+      }, REAL);
       toast('Booking created and confirmed');
       closeNewPanel();
       setTab('confirmed');
@@ -351,25 +351,13 @@ export function Bookings() {
     <Page
       title="Bookings"
       actions={
-        REAL_STAFF_BOOKINGS ? null : (
-          <Button kind="main" onClick={() => setNewOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New booking
-          </Button>
-        )
+        <Button kind="main" onClick={() => setNewOpen(true)}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          New booking
+        </Button>
       }
     >
       <div className="space-y-4">
-        {REAL_STAFF_BOOKINGS && searchParams.get('new') === '1' ? (
-          <p className="rounded-lg border border-line bg-card p-3 text-sm text-ink">
-            Booking by phone is not ready here yet. For now, fill in the{' '}
-            <Link to="/rent" className="font-medium text-brand hover:underline">
-              rent form
-            </Link>{' '}
-            for the farmer, then confirm the request on this page.
-          </p>
-        ) : null}
-
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <Tabs
             value={tab}
@@ -554,6 +542,7 @@ export function Bookings() {
           <Input
             label="Wanted date"
             type="date"
+            min={todayISO()}
             value={wantedOn}
             onChange={(e) => setWantedOn(e.target.value)}
           />
