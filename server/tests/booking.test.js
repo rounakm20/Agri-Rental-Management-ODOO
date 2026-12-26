@@ -24,7 +24,7 @@ beforeAll(async () => {
 // A new server each time, so the request limit starts from zero
 beforeEach(async () => {
   server?.close();
-  await pool.query('TRUNCATE bookings, fields, farmers, services, land_units');
+  await pool.query('TRUNCATE bookings, fields, farmers, services, land_units CASCADE');
   await seedServices(pool);
   server = createApp(pool).listen(0);
   await new Promise((resolve) => server.once('listening', resolve));

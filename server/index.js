@@ -5,7 +5,7 @@ const pool = createPool(process.env.DATABASE_URL);
 const port = Number(process.env.PORT) || 4000;
 
 try {
-  await pool.query('SELECT 1 FROM users, bookings LIMIT 1');
+  await pool.query('SELECT 1 FROM users, bookings, schedule LIMIT 1');
 } catch (err) {
   console.error(`Database is not ready: ${err.message || err.code}`);
   console.error('Check that PostgreSQL is running and DATABASE_URL in .env is right, then run: npm run db:setup');

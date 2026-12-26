@@ -5,8 +5,8 @@ const LOGIN_PATHS = ['/login', '/me', '/logout'];
 // The same for the farmer's booking: prices, land units, rent form and track page
 const REAL_BOOKING = import.meta.env.VITE_REAL_BOOKING === 'true';
 const BOOKING_PATHS = /^\/public\/(services|land-units|rent|track\/[^/]+)$/;
-// With both on, the Bookings page shows the farmers' saved bookings. The Schedule page also
-// reads /bookings but still needs the demo ones, so a page asks for this with { real: true }.
+// With both on, the Bookings and Schedule pages use the saved bookings. Other pages still
+// need the demo ones, so a page asks for this with { real: true }.
 export const REAL_STAFF_BOOKINGS = REAL_LOGIN && REAL_BOOKING;
 
 let mockHandlerPromise = null;

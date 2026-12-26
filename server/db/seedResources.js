@@ -1,0 +1,29 @@
+// The same ids and names as in the frontend demo data
+const resources = [
+  [101, 'Mahindra 575 DI (MP-09-AB-1122)', 'tractor'],
+  [102, 'John Deere 5050D (MP-09-CD-3344)', 'tractor'],
+  [201, 'Rotavator 6ft #1', 'rotavator'],
+  [301, 'Seed Drill 9-Tyne #1', 'seed_drill'],
+  [401, 'Combine Harvester #1', 'harvester'],
+  [501, 'Ramesh Yadav', 'operator'],
+  [502, 'Mahesh Choudhary', 'operator'],
+];
+
+const serviceNeeds = {
+  1: ['tractor', 'rotavator', 'operator'],
+  2: ['tractor', 'seed_drill', 'operator'],
+  3: ['harvester', 'operator'],
+};
+
+// Run after seedServices
+export async function seedResources(pool) {
+  for (const row of resources) {
+    await pool.query('INSERT INTO resources (id, name, type) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', row);
+  }
+  for (const [serviceId, types] of Object.entries(serviceNeeds)) {
+    await pool.query(
+      'INSERT INTO service_needs (service_id, resource_type) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING',
+      [serviceId, types]
+    );
+  }
+}

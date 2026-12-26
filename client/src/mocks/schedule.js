@@ -138,7 +138,9 @@ export default [
             if (!start || !end) return true;
             // Demo 409 slot: keep resource 101 visible for 08:00-11:00 today so user can test 409 easily
             if (r.id === 101 && start.includes('08:00') && dateStr === todayISO()) return true;
-            return !entries.some((e) => e.resource_id === r.id && overlaps(start, end, e.starts_at, e.ends_at));
+            // Moving a job: its own old time counts as free
+            const others = entries.filter((e) => !e.booking_id || e.booking_id !== Number(query.booking_id));
+            return !others.some((e) => e.resource_id === r.id && overlaps(start, end, e.starts_at, e.ends_at));
           })
           .map((r) => ({
             id: r.id,

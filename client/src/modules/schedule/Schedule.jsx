@@ -12,9 +12,12 @@ import {
   Select,
   useToast,
 } from '../../components/index.js';
-import { api } from '../../lib/api.js';
+import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { date, time, todayISO } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
+
+// Saved bookings and schedule from the database, when real login and booking are on
+const REAL = { real: REAL_STAFF_BOOKINGS };
 
 const HOURS = Array.from({ length: 17 }, (_, i) => i + 5); // 5 AM to 9 PM
 
@@ -28,17 +31,9 @@ function hourLabel(h) {
   return h < 12 ? `${h} AM` : `${h - 12} PM`;
 }
 
-function toISTHour(iso) {
-  const dt = new Date(iso);
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(dt);
-  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
-  const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
-  return h + m / 60;
+// Hours since midnight of the shown day. Below 0 or above 24 on another day.
+function hourOnDay(iso, day) {
+  return (new Date(iso) - new Date(`${day}T00:00:00+05:30`)) / 3600000;
 }
 
 function toTimeInput(iso) {
@@ -71,9 +66,9 @@ export function Schedule() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [day, setDay] = useState(todayISO());
 
-  const resourcesApi = useApi('/resources');
-  const scheduleApi = useApi(`/schedule?date=${day}`, { every: 10000 });
-  const confirmedBookingsApi = useApi('/bookings?status=confirmed');
+  const resourcesApi = useApi('/resources', REAL);
+  const scheduleApi = useApi(`/schedule?date=${day}`, { ...REAL, every: 10000 });
+  const confirmedBookingsApi = useApi('/bookings?status=confirmed', REAL);
 
   // Schedule / Edit job panel
   const [jobPanelOpen, setJobPanelOpen] = useState(false);
@@ -81,10 +76,10 @@ export function Schedule() {
   const [bookingId, setBookingId] = useState(() => searchParams.get('booking') || '');
   const [startTime, setStartTime] = useState('08:00');
   const [endTime, setEndTime] = useState('11:00');
-  const [freeGroups, setFreeGroups] = useState([]);
-  const [freeLoading, setFreeLoading] = useState(false);
   const [selectedResources, setSelectedResources] = useState({});
   const [savingJob, setSavingJob] = useState(false);
+
+  const editingApi = useApi(editingEntry ? `/bookings/${editingEntry.booking_id}` : null, REAL);
 
   // Block time panel
   const [blockOpen, setBlockOpen] = useState(false);
@@ -111,49 +106,48 @@ export function Schedule() {
 
   const activeBooking = useMemo(() => {
     if (editingEntry) {
-      return { id: editingEntry.booking_id, service: { id: 1 } };
+      return editingApi.data?.id === editingEntry.booking_id ? editingApi.data : null;
     }
     return confirmedBookings.find((b) => String(b.id) === String(bookingId)) || null;
-  }, [editingEntry, confirmedBookings, bookingId]);
+  }, [editingEntry, editingApi.data, confirmedBookings, bookingId]);
 
-  const loadFreeResources = async (svcId, d, st, et) => {
-    if (!svcId || !st || !et || et <= st) {
-      setFreeGroups([]);
-      return;
-    }
-    setFreeLoading(true);
-    try {
-      const startISO = `${d}T${st}:00+05:30`;
-      const endISO = `${d}T${et}:00+05:30`;
-      const data = await api(
-        'GET',
-        `/free-resources?service_id=${svcId}&start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`
-      );
-      setFreeGroups(data || []);
-      const defaults = {};
-      for (const group of data || []) {
-        if (group.items?.length) defaults[group.type] = String(group.items[0].id);
-      }
-      setSelectedResources(defaults);
-    } catch {
-      setFreeGroups([]);
-    } finally {
-      setFreeLoading(false);
-    }
-  };
-
+  // The board follows the day the farmer wants
+  const wantedOn = editingEntry ? null : activeBooking?.wanted_on;
   useEffect(() => {
-    if (!jobPanelOpen) return;
-    if (editingEntry) {
-      loadFreeResources(1, day, startTime, endTime);
-    } else if (activeBooking?.service?.id) {
-      loadFreeResources(activeBooking.service.id, day, startTime, endTime);
-    }
-  }, [jobPanelOpen, editingEntry, activeBooking?.service?.id, day, startTime, endTime]);
+    if (wantedOn && wantedOn >= todayISO()) setDay(wantedOn);
+  }, [activeBooking?.id, wantedOn]);
+
+  const serviceId = activeBooking?.service?.id;
+  const freeQuery = new URLSearchParams({
+    service_id: serviceId ?? '',
+    start: `${day}T${startTime}:00+05:30`,
+    end: `${day}T${endTime}:00+05:30`,
+    ...(editingEntry && { booking_id: editingEntry.booking_id }),
+  });
+  const canSearch = jobPanelOpen && serviceId && startTime && endTime && endTime > startTime;
+  const freeApi = useApi(canSearch ? `/free-resources?${freeQuery}` : null, REAL);
+  const freeGroups = (!freeApi.loading && !freeApi.error && freeApi.data) || [];
+
+  // Keep what was chosen if it is still free, then the job's own machine, then the least used
+  useEffect(() => {
+    if (!freeApi.data) return;
+    setSelectedResources((prev) => {
+      const next = {};
+      for (const { type, items } of freeApi.data) {
+        const isFree = (id) => items.some((it) => String(it.id) === String(id));
+        const own = activeBooking?.resources?.find((r) => r.type === type)?.id;
+        const id = [prev[type], own].find(isFree) ?? items[0]?.id;
+        if (id) next[type] = String(id);
+      }
+      return next;
+    });
+  }, [freeApi.data]);
 
   const closeJobPanel = () => {
     setJobPanelOpen(false);
     setEditingEntry(null);
+    setBookingId('');
+    setSelectedResources({});
     if (searchParams.has('booking')) {
       const next = new URLSearchParams(searchParams);
       next.delete('booking');
@@ -163,9 +157,9 @@ export function Schedule() {
 
   const handleSaveJob = async (e) => {
     e.preventDefault();
-    const resourceIds = Object.values(selectedResources).filter(Boolean).map(Number);
-    if (!resourceIds.length) {
-      toast('Select free machines and operator', 'bad');
+    const resourceIds = freeGroups.map((g) => Number(selectedResources[g.type]));
+    if (!resourceIds.length || resourceIds.some((id) => !id)) {
+      toast('Choose a booking and a time when everything is free', 'bad');
       return;
     }
     const startISO = `${day}T${startTime}:00+05:30`;
@@ -178,7 +172,7 @@ export function Schedule() {
           resource_ids: resourceIds,
           start: startISO,
           end: endISO,
-        });
+        }, REAL);
         toast('Job rescheduled');
       } else {
         if (!bookingId) {
@@ -191,7 +185,7 @@ export function Schedule() {
           resource_ids: resourceIds,
           start: startISO,
           end: endISO,
-        });
+        }, REAL);
         toast('Job scheduled');
       }
       closeJobPanel();
@@ -200,9 +194,9 @@ export function Schedule() {
     } catch (err) {
       toast(err.message || 'Already booked', 'bad');
       if (err.status === 409) {
-        // Reload free resources while keeping chosen time
-        const svcId = editingEntry ? 1 : activeBooking?.service?.id;
-        if (svcId) loadFreeResources(svcId, day, startTime, endTime);
+        // Someone else was faster. Show what is still free at this time.
+        freeApi.reload();
+        scheduleApi.reload();
       }
     } finally {
       setSavingJob(false);
@@ -223,7 +217,7 @@ export function Schedule() {
         start: `${day}T${blockStart}:00+05:30`,
         end: `${day}T${blockEnd}:00+05:30`,
         note: blockNote.trim(),
-      });
+      }, REAL);
       toast('Time blocked');
       setBlockOpen(false);
       setBlockNote('');
@@ -341,8 +335,8 @@ export function Schedule() {
                             ))}
                           </div>
                           {rowEntries.map((entry) => {
-                            const startH = Math.max(5, toISTHour(entry.starts_at));
-                            const endH = Math.min(22, toISTHour(entry.ends_at));
+                            const startH = Math.min(21, Math.max(5, hourOnDay(entry.starts_at, day)));
+                            const endH = Math.min(22, hourOnDay(entry.ends_at, day));
                             const leftPct = ((startH - 5) / 17) * 100;
                             const widthPct = Math.max(4, ((endH - startH) / 17) * 100);
                             const cls = BLOCK_STYLES[entry.kind] || BLOCK_STYLES.job;
@@ -437,6 +431,14 @@ export function Schedule() {
             )
           ) : null}
 
+          <Input
+            label="Date"
+            type="date"
+            value={day}
+            onChange={(e) => setDay(e.target.value || todayISO())}
+            hint={activeBooking ? `Farmer wants ${date(activeBooking.wanted_on)}` : undefined}
+          />
+
           <div className="grid grid-cols-2 gap-3">
             <Input
               label="Start time"
@@ -449,12 +451,14 @@ export function Schedule() {
               type="time"
               value={endTime}
               onChange={(e) => setEndTime(e.target.value)}
+              error={startTime && endTime && endTime <= startTime ? 'Must be after the start' : undefined}
             />
           </div>
 
-          {freeLoading ? <p className="text-sm text-muted">Finding free machines & operators...</p> : null}
+          {freeApi.error ? <ErrorBox error={freeApi.error} onRetry={freeApi.reload} /> : null}
+          {freeApi.loading ? <p className="text-sm text-muted">Finding free machines & operators...</p> : null}
 
-          {!freeLoading && freeGroups.length > 0 ? (
+          {freeGroups.length > 0 ? (
             <div className="space-y-3 rounded-lg border border-line bg-page p-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">
                 Free resources (least used first)
@@ -464,6 +468,7 @@ export function Schedule() {
                   key={group.type}
                   label={TYPE_LABELS[group.type] || group.type}
                   value={selectedResources[group.type] || ''}
+                  error={group.items.length ? undefined : 'None free at this time'}
                   onChange={(e) =>
                     setSelectedResources((prev) => ({ ...prev, [group.type]: e.target.value }))
                   }
@@ -478,7 +483,7 @@ export function Schedule() {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button onClick={closeJobPanel}>Cancel</Button>
-            <Button kind="main" type="submit" loading={savingJob}>
+            <Button kind="main" type="submit" loading={savingJob} disabled={freeApi.loading}>
               {editingEntry ? 'Save new time' : 'Confirm schedule'}
             </Button>
           </div>

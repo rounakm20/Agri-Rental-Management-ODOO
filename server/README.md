@@ -5,6 +5,7 @@ Built so far:
 - Login: `POST /api/login`, `GET /api/me`, `POST /api/logout`
 - Farmer's booking without login: `GET /api/public/services`, `GET /api/public/land-units`, `POST /api/public/rent`, `GET /api/public/track/:token`
 - Bookings for owner and staff: `GET /api/bookings`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id` to confirm or cancel
+- Schedule for owner and staff: `GET /api/resources`, `GET /api/schedule?date=`, `GET /api/free-resources`, `POST /api/jobs`, `PUT /api/jobs/:booking_id`, `POST /api/schedule/block`
 
 ## Set up
 
@@ -19,7 +20,7 @@ npm run db:seed
 npm run dev
 ```
 
-`db:setup` creates the database and tables. `db:seed` adds the demo logins, services and land units. Both are safe to run again. If you set up the database before the booking part was added, run both once more.
+`db:setup` creates the database and tables. `db:seed` adds the demo logins, services, land units, machines and operators. Both are safe to run again. After getting new code, run both once more, because it may need new tables.
 
 `npm test` clears the database in `TEST_DATABASE_URL`, so never point it at the real one.
 
@@ -30,11 +31,27 @@ In `client/.env` keep `VITE_USE_MOCK=true` and switch on the parts you want. All
 - `VITE_REAL_LOGIN=true`: login
 - `VITE_REAL_BOOKING=true`: prices, land units, the rent form and the track page
 
-With both on, the staff Bookings page shows the saved bookings, and staff can confirm or cancel them. Confirming puts a booking at the end of the queue for its machine. The other staff pages (Schedule, Tickets, Tools, Bills, Dashboard) still show demo data, so saved bookings do not appear there yet.
+With both on, the staff Bookings page shows the saved bookings, and staff can confirm or cancel them. Confirming puts a booking at the end of the queue for its machine. The Schedule page then gives it the machines, an operator and a time.
+
+The operator's job page still shows demo jobs, so a job from the schedule does not appear there yet. Tickets, Tools, Bills, Repairs, Insights and Dashboard also show demo data.
 
 A booking also has `contact_name`, `village` and `note`, which are not in the API contract. They hold what the farmer typed on the form.
 
-To see the saved bookings in PostgreSQL:
+`GET /api/free-resources` also takes an optional `booking_id`, which is not in the API contract. When a job is moved, its own old time then counts as free.
+
+## No double booking
+
+`services/bookMachines.js` does this in one transaction:
+
+1. Lock the booking row, then the rows of the machines and operator (`SELECT ... FOR UPDATE`). A second request for the same tractor waits here.
+2. Check that all of them are free, with 1 hour before and after for driving between villages.
+3. Save all of them, or nothing. The second request now sees the first one and gets 409 "Already booked".
+
+The `no_overlap` rule on the `schedule` table is the backup: PostgreSQL itself refuses two overlapping times for one machine. Cancelling a scheduled booking frees its machines.
+
+## See the saved bookings
+
+In PostgreSQL:
 
 ```sql
 SELECT b.booking_no, f.name, f.phone, b.village, s.name AS service, b.wanted_on, b.status

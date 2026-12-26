@@ -27,8 +27,8 @@ const SOURCE_LABELS = {
   whatsapp: 'WhatsApp',
 };
 
-// Bookings from the database. Scheduling, tools, moving up the queue and booking by
-// phone are not in the backend yet, so those buttons are hidden with real data.
+// Bookings from the database. Tools, moving up the queue and booking by phone are not
+// in the backend yet, so those buttons are hidden with real data.
 const REAL = { real: REAL_STAFF_BOOKINGS };
 
 export function Bookings() {
@@ -662,6 +662,12 @@ export function Bookings() {
                     </dd>
                   </div>
                 ) : null}
+                {selectedBooking.resources?.length ? (
+                  <div className="col-span-2">
+                    <dt className="text-xs text-muted">Machines and operator</dt>
+                    <dd className="text-ink">{selectedBooking.resources.map((r) => r.name).join(', ')}</dd>
+                  </div>
+                ) : null}
               </dl>
             </div>
 
@@ -673,14 +679,16 @@ export function Bookings() {
                 </Button>
               ) : null}
 
-              {selectedBooking.status === 'confirmed' && !REAL_STAFF_BOOKINGS ? (
+              {selectedBooking.status === 'confirmed' ? (
                 selectedBooking.service?.price_per === 'day' ? (
-                  <Button
-                    kind="main"
-                    onClick={() => navigate(`/app/tools?booking=${selectedBooking.id}`)}
-                  >
-                    Give tool
-                  </Button>
+                  REAL_STAFF_BOOKINGS ? null : (
+                    <Button
+                      kind="main"
+                      onClick={() => navigate(`/app/tools?booking=${selectedBooking.id}`)}
+                    >
+                      Give tool
+                    </Button>
+                  )
                 ) : (
                   <Button
                     kind="main"
@@ -698,7 +706,7 @@ export function Bookings() {
                 </Button>
               ) : null}
 
-              {['requested', 'confirmed'].includes(selectedBooking.status) ? (
+              {['requested', 'confirmed', 'scheduled'].includes(selectedBooking.status) ? (
                 <Button kind="danger" loading={actionLoading} onClick={() => handleStatusChange('cancelled')}>
                   Cancel
                 </Button>
