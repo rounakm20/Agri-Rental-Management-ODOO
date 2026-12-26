@@ -164,7 +164,7 @@ test('a tool given for hours: late hours are billed, a few minutes are free', as
 
 test('everyone starts with one PIN and must choose an own one', async () => {
   const add = (name, phone, role) => call('owner', 'POST', '/users', { name, phone, role });
-  expect((await add('Suresh', '9000000009', 'operator')).data.error).toBe('Set the starting PIN first');
+  expect((await add('Suresh', '9000000009', 'operator')).data.error).toBe('Enter a PIN for this person');
   expect((await call('owner', 'GET', '/start-pin')).data).toEqual({ is_set: false });
   expect((await call('owner', 'PUT', '/start-pin', { pin: '1234' })).status).toBe(400);
   await call('owner', 'PUT', '/start-pin', { pin: '5829' });
@@ -197,6 +197,27 @@ test('everyone starts with one PIN and must choose an own one', async () => {
   await call('owner', 'PUT', '/start-pin', { pin: '8263' });
   expect((await login('9000000009', '7382')).status).toBe(200);
   expect((await call(null, 'POST', '/change-pin', { current_pin: '1', new_pin: '2' })).status).toBe(401);
+});
+
+test('the owner adds people with a PIN for each, without a starting PIN', async () => {
+  const add = (body) => call('owner', 'POST', '/users', body);
+  for (const [name, phone, role] of [['Suresh', '9000000009', 'operator'], ['Kavita', '9000000008', 'staff']]) {
+    expect((await add({ name, phone, role, pin: '1111' })).status).toBe(400);
+    expect((await add({ name, phone, role, pin: '58' })).status).toBe(400);
+    const made = await add({ name, phone, role, pin: '5829' });
+    expect(made).toMatchObject({ status: 201, data: { must_change_pin: true } });
+    cookies.person = (await login(phone, '5829')).cookie;
+    expect((await call('person', 'POST', '/change-pin', { current_pin: '5829', new_pin: '7382' })).status).toBe(200);
+    // Forgotten: the owner types a new one, and the person is logged out
+    expect((await call('owner', 'PATCH', `/users/${made.data.id}`, { pin: '6194' })).data.must_change_pin).toBe(true);
+    expect((await call('person', 'GET', '/me')).status).toBe(401);
+    expect((await login(phone, '7382')).status).toBe(401);
+    expect((await login(phone, '6194')).data.must_change_pin).toBe(true);
+  }
+  // A starting PIN set later does not replace a PIN the owner typed
+  await call('owner', 'PUT', '/start-pin', { pin: '8263' });
+  expect((await login('9000000009', '6194')).status).toBe(200);
+  expect((await call('staff', 'POST', '/users', { name: 'Ajay', phone: '9000000007', role: 'staff', pin: '5829' })).status).toBe(403);
 });
 
 test('the owner adds a machine of a known kind, and one of a new kind that farmers can book', async () => {

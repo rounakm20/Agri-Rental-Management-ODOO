@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { transaction } from '../db/transaction.js';
-import { startPinHash } from './pins.js';
+import { easyPin, startPinHash } from './pins.js';
 import { UserError } from './userError.js';
 
 const DUPLICATE = '23505'; // PostgreSQL's code when a UNIQUE rule stops a row
@@ -9,8 +9,14 @@ const COLUMNS = 'id, name, phone, role, active, must_change_pin';
 
 async function needStartPin(db) {
   const hash = await startPinHash(db);
-  if (!hash) throw new UserError(400, 'Set the starting PIN first');
+  if (!hash) throw new UserError(400, 'Enter a PIN for this person');
   return hash;
+}
+
+// The PIN the owner typed. The person still has to choose an own one at the first login.
+async function typedPin(pin, phone) {
+  if (easyPin(pin, phone)) throw new UserError(400, 'This PIN is too easy to guess. Choose another one.');
+  return bcrypt.hash(pin, 10);
 }
 
 // Farmers make their own accounts, so they are not in this list
@@ -50,13 +56,15 @@ const saveUser = (pool, work) =>
     throw err;
   });
 
-// Everyone starts with the same PIN and has to choose an own one at the first login
-export const addUser = (pool, { name, phone, role, active }) =>
-  saveUser(pool, async (db) =>
+// With the PIN the owner typed, or without one with the common starting PIN
+export const addUser = async (pool, { name, phone, role, active, pin }) => {
+  const hash = pin ? await typedPin(pin, phone) : null;
+  return saveUser(pool, async (db) =>
     (await db.query(
       `INSERT INTO users (name, phone, role, pin_hash, active, must_change_pin) VALUES ($1, $2, $3, $4, $5, true) RETURNING ${COLUMNS}`,
-      [name, phone, role, await needStartPin(db), active]
+      [name, phone, role, hash ?? await needStartPin(db), active]
     )).rows[0]);
+};
 
 // A farmer who forgot the PIN calls the office. Only farmer accounts can be changed here.
 export async function resetFarmerPin(pool, { phone, pin }) {
@@ -75,9 +83,9 @@ export const changeUser = async (pool, { id, ownId, changes }) => {
   if (id === ownId && (changes.active === false || changes.role)) {
     throw new UserError(400, 'You cannot deactivate yourself or change your own role');
   }
-  if (id === ownId && changes.reset_pin) throw new UserError(400, 'Change your own PIN on the Change PIN page');
+  if (id === ownId && (changes.reset_pin || changes.pin)) throw new UserError(400, 'Change your own PIN on the Change PIN page');
   return saveUser(pool, async (db) => {
-    const hash = changes.reset_pin ? await needStartPin(db) : null;
+    const hash = changes.pin ? await typedPin(changes.pin, changes.phone ?? '') : changes.reset_pin ? await needStartPin(db) : null;
     const { rows } = await db.query(
       `UPDATE users SET name = coalesce($2, name), phone = coalesce($3, phone), role = coalesce($4, role),
               active = coalesce($5, active), pin_hash = coalesce($6, pin_hash),

@@ -1,7 +1,7 @@
 import { createPool } from './connection.js';
 import { DUMMY_PIN, dummyTeam, seedDummyTeam } from './seedDummyTeam.js';
 
-// Everyone can read this PIN on GitHub, so it must never reach a real server
+// This gives everyone the public PIN back, so never on a real server
 const { hostname } = new URL(process.env.DATABASE_URL ?? 'postgres://missing');
 if (process.env.NODE_ENV === 'production' || !['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
   console.error('The dummy team is only for a database on this laptop');

@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { createPool } from './db/connection.js';
 import { addFirstOwner, checkNoDemoLogins } from './db/firstOwner.js';
 import { setupDatabase } from './db/setupDatabase.js';
+import { addDummyTeamOnce } from './db/seedDummyTeam.js';
 import { addStartData } from './db/startData.js';
 
 process.env.NODE_ENV = 'production';
@@ -22,6 +23,9 @@ try {
   if (await addStartData(pool)) console.log('Added prices, land units, machines, tools and spare parts');
   if (await addFirstOwner(pool, { name: OWNER_NAME, phone: OWNER_PHONE, pin: OWNER_PIN })) {
     console.log('Added the first owner. You can delete OWNER_PIN from the settings now.');
+  }
+  if (process.env.DUMMY_TEAM === 'true' && await addDummyTeamOnce(pool)) {
+    console.log('Added the dummy team. Their PIN is public, so switch them off in Settings after the demo.');
   }
   await pool.query('DELETE FROM session WHERE expire < now()');
   await pool.end();

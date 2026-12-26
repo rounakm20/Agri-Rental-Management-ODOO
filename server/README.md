@@ -37,7 +37,7 @@ npm run dev
 
 `db:setup` creates the database and tables. `db:seed` adds the demo logins, services, land units, machines, operators, small tools and spare part names. Both are safe to run again. After getting new code, run both once more, because it may need new tables.
 
-For more people to log in as, run `npm run db:dummy-team`. It adds 5 operators and 2 staff who all start with one PIN, prints the list, and gives them that PIN back when you run it again. It works only with a database on this laptop, and a real server does not start with these logins.
+For more people to log in as, run `npm run db:dummy-team`. It adds 5 operators and 2 staff who all start with one PIN, prints the list, and gives them that PIN back when you run it again. It works only with a database on this laptop. A real server adds them once if `DUMMY_TEAM=true`, see `DEPLOY.md`.
 
 `npm test` clears the database in `TEST_DATABASE_URL`, so never point it at the real one.
 
@@ -77,9 +77,9 @@ A farmer who forgot the PIN calls the office from the same number, and staff set
 - The full address is saved on the booking as typed. The address of a saved farmer is changed only by staff (`PATCH /api/farmers/:id`), because anyone can type anyone's number on the website.
 - Names have 2 to 50 letters without digits, and a mobile number has 10 digits and starts with 6 to 9 (`services/farmerInput.js`). The website has the same limits in `client/src/lib/limits.js`.
 
-## Starting PIN
+## PINs for the team
 
-The owner sets one starting PIN in Settings. Every new staff member and operator logs in with it the first time, and until they choose their own PIN the server refuses everything else. Only its hash is saved, so nobody can look it up. When the owner changes it, everyone who still has the old one gets the new one. Their own PINs stay.
+The owner adds people in Settings with a name, number, role and a first PIN. Instead of typing a PIN each time, the owner can set one common starting PIN. Either way, until someone chooses their own PIN the server refuses everything else. Only hashes are saved, so nobody can look a PIN up. When the owner changes the starting PIN, everyone who still has the old one gets the new one.
 
 ## Calls and follow-ups
 

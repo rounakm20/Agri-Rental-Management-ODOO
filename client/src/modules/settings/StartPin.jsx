@@ -32,13 +32,13 @@ export function StartPin({ pinApi }) {
   };
 
   return (
-    <Card title="Starting PIN for all staff and operators">
+    <Card title="One starting PIN for everyone (optional)">
       {pinApi.loading && !pinApi.data ? <Loading /> : null}
       {pinApi.error ? <ErrorBox error={pinApi.error} onRetry={pinApi.reload} /> : null}
       {pinApi.data ? (
         <form onSubmit={save} className="space-y-3">
           <p className="text-sm text-ink">
-            {tr('Everyone you add logs in the first time with this one PIN. The app then asks them to choose their own PIN.')}
+            {tr('Set it if you do not want to type a PIN for each person. The app then asks them to choose their own PIN.')}
           </p>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
             <div className="sm:w-64">
@@ -57,7 +57,7 @@ export function StartPin({ pinApi }) {
             </Button>
           </div>
           <p className={`text-sm font-medium ${isSet ? 'text-good' : 'text-warn'}`}>
-            {isSet ? tr('A starting PIN is set. It is not shown here, so remember it.') : tr('Set this first, then add your team.')}
+            {isSet ? tr('A starting PIN is set. It is not shown here, so remember it.') : tr('Not set. Type a PIN for each person you add.')}
           </p>
         </form>
       ) : null}

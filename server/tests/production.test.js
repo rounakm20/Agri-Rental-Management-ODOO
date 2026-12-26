@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { createApp } from '../app.js';
 import { createPool } from '../db/connection.js';
 import { addFirstOwner, checkNoDemoLogins } from '../db/firstOwner.js';
-import { seedDummyTeam } from '../db/seedDummyTeam.js';
+import { addDummyTeamOnce, seedDummyTeam } from '../db/seedDummyTeam.js';
 import { seedUsers } from '../db/seedUsers.js';
 import { setupDatabase } from '../db/setupDatabase.js';
 import { addStartData } from '../db/startData.js';
@@ -51,7 +51,22 @@ test('a database with demo logins is refused', async () => {
   await expect(checkNoDemoLogins(pool)).rejects.toThrow('demo login');
 });
 
-test('the dummy team starts with one PIN, gets it back, and is refused on a real server', async () => {
+test('a real server adds the dummy team only once, and nothing the owner changed comes back', async () => {
+  await pool.query('TRUNCATE app_settings');
+  expect(await addDummyTeamOnce(pool)).toBe(true);
+  await checkNoDemoLogins(pool);
+  const count = async (sql) => (await pool.query(`SELECT count(*)::int AS n FROM ${sql}`)).rows[0].n;
+  expect(await count('users WHERE must_change_pin')).toBe(7);
+  expect(await count("resources WHERE type = 'operator'")).toBe(5);
+  expect(await count("app_settings WHERE name = 'start_pin_hash'")).toBe(0);
+  await pool.query('UPDATE users SET active = false');
+  await pool.query("DELETE FROM users WHERE phone = '9000000021'");
+  expect(await addDummyTeamOnce(pool)).toBe(false);
+  expect(await count('users WHERE active')).toBe(0);
+  expect(await count('users')).toBe(6);
+});
+
+test('the dummy team on a laptop starts with one PIN and gets it back', async () => {
   await seedDummyTeam(pool);
   await pool.query("UPDATE users SET pin_hash = 'x', must_change_pin = false WHERE phone = '9000000011'");
   await seedDummyTeam(pool);
@@ -59,7 +74,6 @@ test('the dummy team starts with one PIN, gets it back, and is refused on a real
   expect(await count("users WHERE role = 'operator' AND must_change_pin")).toBe(5);
   expect(await count("users WHERE role = 'staff' AND must_change_pin")).toBe(2);
   expect(await count("resources WHERE type = 'operator'")).toBe(5);
-  await expect(checkNoDemoLogins(pool)).rejects.toThrow('demo login');
 });
 
 test('the first data has no people in it, and deleted things do not come back', async () => {

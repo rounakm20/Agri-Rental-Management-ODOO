@@ -16,7 +16,7 @@ import {
   useToast,
 } from '../../components/index.js';
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
-import { isName, isPhone, NAME_MAX, typedName, typedPhone } from '../../lib/limits.js';
+import { isName, isPhone, NAME_MAX, typedDigits, typedName, typedPhone } from '../../lib/limits.js';
 import { cleanPhone, date as formatDate, money, phone as formatPhone, todayISO } from '../../lib/format.js';
 import { tr, useAppLang } from '../../lib/lang.js';
 import { useApi } from '../../lib/useApi.js';
@@ -44,21 +44,21 @@ function UsersTab() {
   const pinApi = useApi('/start-pin', REAL);
   const [panelOpen, setPanelOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ name: '', phone: '', role: 'staff' });
+  const [form, setForm] = useState({ name: '', phone: '', role: 'operator', pin: '' });
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ name: '', phone: '', role: 'staff' });
+    setForm({ name: '', phone: '', role: 'operator', pin: '' });
     setError(null);
     setPanelOpen(true);
   };
 
   const openEdit = (user) => {
     setEditing(user);
-    setForm({ name: user.name, phone: user.phone, role: user.role });
+    setForm({ name: user.name, phone: user.phone, role: user.role, pin: '' });
     setError(null);
     setPanelOpen(true);
   };
@@ -68,6 +68,9 @@ function UsersTab() {
     const cleaned = cleanPhone(form.phone);
     if (!isName(form.name.trim())) return setError(tr('Enter a name of 2 to {n} letters, without numbers.', { n: NAME_MAX }));
     if (!isPhone(cleaned)) return setError('Enter a correct 10-digit mobile number.');
+    // Nobody has to type a PIN if there is a common one
+    const needsPin = !editing && !pinApi.data?.is_set;
+    if ((form.pin || needsPin) && !/^\d{4,6}$/.test(form.pin)) return setError('Enter a PIN of 4 to 6 digits.');
 
     setSaving(true);
     setError(null);
@@ -75,6 +78,7 @@ function UsersTab() {
       if (editing) {
         const body = { name: form.name.trim(), phone: cleaned };
         if (editing.role !== 'owner') body.role = form.role;
+        if (form.pin) body.pin = form.pin;
         await api('PATCH', `/users/${editing.id}`, body, REAL);
         toast('User updated');
       } else {
@@ -83,8 +87,9 @@ function UsersTab() {
           phone: cleaned,
           role: form.role,
           active: true,
+          ...(form.pin ? { pin: form.pin } : null),
         }, REAL);
-        toast('User added. They log in with the starting PIN.');
+        toast(form.pin ? 'Person added. Tell them their number and PIN.' : 'Person added. They log in with the starting PIN.');
       }
       setPanelOpen(false);
       await usersApi.reload();
@@ -141,7 +146,7 @@ function UsersTab() {
       render: (row) => (
         <div>
           <Status value={row.active ? 'active' : 'inactive'} />
-          {row.must_change_pin ? <p className="text-xs text-warn">{tr('Still on the starting PIN')}</p> : null}
+          {row.must_change_pin ? <p className="text-xs text-warn">{tr('Has not chosen an own PIN yet')}</p> : null}
         </div>
       ),
     },
@@ -170,12 +175,11 @@ function UsersTab() {
 
   return (
     <div className="space-y-6">
-    <StartPin pinApi={pinApi} />
     <Card
       title="Users"
       actions={
         <Button kind="main" onClick={openAdd}>
-         {tr('Add user')}
+         {tr('Add people')}
         </Button>
       }
     >
@@ -191,7 +195,7 @@ function UsersTab() {
             text="Add staff or operators so they can log in with phone and PIN."
             action={
               <Button kind="main" onClick={openAdd}>
-               {tr('Add user')}
+               {tr('Add people')}
               </Button>
             }
           />
@@ -200,7 +204,7 @@ function UsersTab() {
 
       <Panel
         open={panelOpen}
-        title={editing ? tr('Edit {name}', { name: editing.name }) : 'Add user'}
+        title={editing ? tr('Edit {name}', { name: editing.name }) : 'Add people'}
         onClose={() => setPanelOpen(false)}
       >
         <form onSubmit={handleSave} className="space-y-4">
@@ -225,14 +229,25 @@ function UsersTab() {
               onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
             />
           )}
-          {editing ? null : (
-            <p className="text-sm text-muted">{tr('They log in with the starting PIN and then choose their own.')}</p>
+          {editing?.role === 'owner' ? null : (
+            <Input
+              label={editing ? 'New PIN, if they forgot it (optional)' : pinApi.data?.is_set ? 'PIN (optional)' : 'PIN'}
+              inputMode="numeric"
+              autoComplete="off"
+              value={form.pin}
+              onChange={(e) => setForm((p) => ({ ...p, pin: typedDigits(e.target.value, 6) }))}
+              hint={
+                !editing && pinApi.data?.is_set
+                  ? 'Leave it empty to use the starting PIN. They choose their own at the first login.'
+                  : '4 to 6 digits, not 1234 or 1111. They choose their own at the first login.'
+              }
+            />
           )}
           {error ? <ErrorBox error={error} /> : null}
           <Button kind="main" type="submit" loading={saving} className="w-full">
            {tr('Save')}
           </Button>
-          {editing && editing.role !== 'owner' ? (
+          {editing && editing.role !== 'owner' && pinApi.data?.is_set ? (
             <div className="space-y-2 border-t border-line pt-4">
               <p className="text-sm text-muted">{tr('Forgot the PIN? This logs them out and gives the starting PIN again.')}</p>
               <Button className="w-full" loading={saving} onClick={resetPin}>
@@ -243,6 +258,7 @@ function UsersTab() {
         </form>
       </Panel>
     </Card>
+    <StartPin pinApi={pinApi} />
     </div>
   );
 }

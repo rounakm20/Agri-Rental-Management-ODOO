@@ -10,17 +10,18 @@ const START_PIN = 'start_pin_hash';
 export const startPinHash = async (db) =>
   (await db.query('SELECT value FROM app_settings WHERE name = $1', [START_PIN])).rows[0]?.value ?? null;
 
-// One PIN that every new staff member and operator starts with. Whoever has not chosen an
-// own PIN yet gets the new one too, so it stays the same for all of them.
+// One PIN for new staff and operators, for whom the owner types no other. Whoever still has the
+// old one gets the new one too. A PIN that the owner typed for one person stays.
 export async function setStartPin(pool, pin) {
   if (easyPin(pin, '')) throw new UserError(400, 'This PIN is too easy to guess. Choose another one.');
   const hash = await bcrypt.hash(pin, 10);
   await transaction(pool, async (db) => {
+    const oldHash = await startPinHash(db);
     await db.query(
       'INSERT INTO app_settings (name, value) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET value = excluded.value',
       [START_PIN, hash]
     );
-    await db.query("UPDATE users SET pin_hash = $1 WHERE must_change_pin AND role IN ('staff', 'operator')", [hash]);
+    await db.query('UPDATE users SET pin_hash = $1 WHERE must_change_pin AND pin_hash = $2', [hash, oldHash]);
   });
 }
 

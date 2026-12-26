@@ -14,11 +14,10 @@ const userFields = {
   phone: farmerInput.phone,
   role: z.enum(['staff', 'operator'], { error: 'Choose staff or operator. There is only one owner.' }),
 };
-const startPinInput = z.object({
-  pin: z.string({ error: 'PIN must be 4 to 6 digits' }).trim().regex(/^\d{4,6}$/, { error: 'PIN must be 4 to 6 digits' }),
-});
-const newUserInput = z.object({ ...userFields, active: z.boolean().default(true) });
-const changeUserInput = z.object({ ...userFields, active: z.boolean({ error: 'Wrong input' }), reset_pin: z.literal(true) }).partial();
+const pin = z.string({ error: 'PIN must be 4 to 6 digits' }).trim().regex(/^\d{4,6}$/, { error: 'PIN must be 4 to 6 digits' });
+const startPinInput = z.object({ pin });
+const newUserInput = z.object({ ...userFields, active: z.boolean().default(true), pin: pin.optional() });
+const changeUserInput = z.object({ ...userFields, active: z.boolean({ error: 'Wrong input' }), reset_pin: z.literal(true), pin }).partial();
 
 const positive = (error, max) => z.number({ error }).positive({ error }).max(max, { error });
 const price = positive('Price must be more than 0', 1_000_000);

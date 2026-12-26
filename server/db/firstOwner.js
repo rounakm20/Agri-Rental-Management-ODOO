@@ -1,6 +1,5 @@
 import bcrypt from 'bcryptjs';
 import { easyPin } from '../services/pins.js';
-import { DUMMY_PIN, dummyTeam } from './seedDummyTeam.js';
 import { demoUsers } from './seedUsers.js';
 
 // The first owner comes from the host's settings, because signup makes only farmers.
@@ -20,10 +19,10 @@ export async function addFirstOwner(pool, { name, phone, pin }) {
   return true;
 }
 
-// The demo PINs are public on GitHub
+// The demo PINs are public on GitHub, and one of these logins is the owner. The dummy team is
+// not checked here, because a server can ask for it. See DUMMY_TEAM in DEPLOY.md.
 export async function checkNoDemoLogins(pool) {
-  const known = [...demoUsers, ...dummyTeam.map(([name, phone, role]) => [name, phone, role, DUMMY_PIN])];
-  for (const [name, phone, , pin] of known) {
+  for (const [name, phone, , pin] of demoUsers) {
     const { rows } = await pool.query('SELECT pin_hash FROM users WHERE phone = $1 AND active', [phone]);
     if (rows[0] && await bcrypt.compare(pin, rows[0].pin_hash)) {
       throw new Error(`This database has the demo login of ${name} with a known PIN. Use a new database for a real server.`);

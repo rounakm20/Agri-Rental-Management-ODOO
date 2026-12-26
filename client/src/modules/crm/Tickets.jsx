@@ -488,7 +488,7 @@ export function Tickets() {
             <div className="space-y-2 rounded-lg border border-line bg-page p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-semibold text-ink">{ticket.name}</h3>
+                  <h3 className="text-base font-semibold text-ink">{tr(ticket.name)}</h3>
                   <p className="text-sm tabular-nums text-muted">{phone(ticket.phone)}</p>
                 </div>
                 <Status value={ticket.status} />

@@ -18,14 +18,14 @@ export default [
       const name = String(body?.name ?? '').trim();
       const phone = String(body?.phone ?? '').trim();
       const role = String(body?.role ?? '').trim();
-      const pin = store.startPin;
+      const pin = body?.pin || store.startPin;
 
       if (!name) throw { status: 400, message: 'Name is required' };
       if (!/^\d{10}$/.test(phone)) throw { status: 400, message: 'Enter a 10-digit phone number' };
       if (!['staff', 'operator'].includes(role)) {
         throw { status: 400, message: 'Choose staff or operator. There is only one owner.' };
       }
-      if (!pin) throw { status: 400, message: 'Set the starting PIN first' };
+      if (!pin) throw { status: 400, message: 'Enter a PIN for this person' };
       if (store.users.some((u) => u.phone === phone)) {
         throw { status: 409, message: 'Phone number already exists' };
       }
@@ -72,9 +72,9 @@ export default [
         }
         user.role = body.role;
       }
-      if (body?.reset_pin) {
-        if (!store.startPin) throw { status: 400, message: 'Set the starting PIN first' };
-        user.pin = store.startPin;
+      if (body?.reset_pin || body?.pin) {
+        if (!body.pin && !store.startPin) throw { status: 400, message: 'Enter a PIN for this person' };
+        user.pin = body.pin || store.startPin;
         user.must_change_pin = true;
       }
       if (body?.active !== undefined) {
