@@ -1,0 +1,139 @@
+import { useState } from 'react';
+import { NavLink, Link, useNavigate } from 'react-router';
+import { LogOut, Menu, Tractor, X } from 'lucide-react';
+import { useAuth } from '../lib/auth.jsx';
+import { CONFIG } from '../lib/config.js';
+import FollowUpBell from '../modules/crm/FollowUpBell.jsx';
+
+export function Layout({ nav = [], children }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const visibleNav = nav.filter(
+    (item) => !item.roles || (user && item.roles.includes(user.role))
+  );
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
+  const renderLinks = (onNavigate) => (
+    <nav className="space-y-1" aria-label="Main navigation">
+      {visibleNav.map((item) => {
+        const Icon = item.icon;
+        return (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              `flex min-h-11 md:min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
+                isActive
+                  ? 'bg-brand text-white'
+                  : 'text-ink hover:bg-page'
+              }`
+            }
+          >
+            {Icon ? <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
+            <span>{item.label}</span>
+          </NavLink>
+        );
+      })}
+    </nav>
+  );
+
+  return (
+    <div className="min-h-screen bg-page text-ink">
+      {/* Desktop sidebar */}
+      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-card lg:flex">
+        <div className="flex h-16 items-center gap-2.5 border-b border-line px-5">
+          <Tractor className="h-5 w-5 text-brand" aria-hidden="true" />
+          <Link to="/" className="text-sm font-semibold text-ink">
+            {CONFIG.businessName}
+          </Link>
+        </div>
+        <div className="flex-1 overflow-y-auto p-3">{renderLinks()}</div>
+        <div className="border-t border-line p-4">
+          <p className="truncate text-sm font-medium text-ink">{user?.name}</p>
+          <p className="text-xs capitalize text-muted">{user?.role}</p>
+        </div>
+      </aside>
+
+      {/* Mobile slide-out drawer */}
+      {menuOpen ? (
+        <div className="no-print fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <div
+            className="fixed inset-0 bg-ink/40"
+            onClick={() => setMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-line bg-card">
+            <div className="flex h-16 items-center justify-between border-b border-line px-4">
+              <div className="flex items-center gap-2">
+                <Tractor className="h-5 w-5 text-brand" aria-hidden="true" />
+                <span className="text-sm font-semibold text-ink">{CONFIG.businessName}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Close menu"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-line text-ink hover:bg-page"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3">
+              {renderLinks(() => setMenuOpen(false))}
+            </div>
+            <div className="border-t border-line p-4">
+              <p className="truncate text-sm font-medium text-ink">{user?.name}</p>
+              <p className="text-xs capitalize text-muted">{user?.role}</p>
+            </div>
+          </aside>
+        </div>
+      ) : null}
+
+      {/* Main area */}
+      <div className="flex min-h-screen flex-col lg:pl-60">
+        <header className="no-print sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-line bg-card px-4 sm:px-6">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open menu"
+              className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-line bg-card text-ink transition-colors duration-150 hover:bg-page lg:hidden"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <div className="flex items-center gap-2 truncate lg:hidden">
+              <Tractor className="h-5 w-5 shrink-0 text-brand" aria-hidden="true" />
+              <span className="truncate text-sm font-semibold text-ink">{CONFIG.businessName}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3">
+            {user && (user.role === 'owner' || user.role === 'staff') ? <FollowUpBell /> : null}
+            <div className="hidden text-right sm:block">
+              <p className="text-sm font-medium leading-tight text-ink">{user?.name}</p>
+              <p className="text-xs capitalize leading-tight text-muted">{user?.role}</p>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-line bg-card px-3 text-sm font-medium text-ink transition-colors duration-150 hover:bg-page"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Log out</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
