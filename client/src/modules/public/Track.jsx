@@ -11,7 +11,8 @@ const ORDER = ['requested', 'confirmed', 'scheduled', 'in_progress', 'finished',
 export function Track() {
   const { token } = useParams();
   const { lang, t, toggleLang } = useLang();
-  const trackApi = useApi(token ? `/public/track/${encodeURIComponent(token)}` : null);
+  // Checks again on its own, so the farmer sees it when staff confirm
+  const trackApi = useApi(token ? `/public/track/${encodeURIComponent(token)}` : null, { every: 15000 });
 
   const data = trackApi.data;
   const currentIdx = data ? ORDER.indexOf(data.status) : -1;

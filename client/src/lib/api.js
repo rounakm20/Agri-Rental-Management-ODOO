@@ -5,6 +5,9 @@ const LOGIN_PATHS = ['/login', '/me', '/logout'];
 // The same for the farmer's booking: prices, land units, rent form and track page
 const REAL_BOOKING = import.meta.env.VITE_REAL_BOOKING === 'true';
 const BOOKING_PATHS = /^\/public\/(services|land-units|rent|track\/[^/]+)$/;
+// With both on, the Bookings page shows the farmers' saved bookings. The Schedule page also
+// reads /bookings but still needs the demo ones, so a page asks for this with { real: true }.
+export const REAL_STAFF_BOOKINGS = REAL_LOGIN && REAL_BOOKING;
 
 let mockHandlerPromise = null;
 
@@ -21,7 +24,7 @@ async function syncMockSession(user) {
   setSessionUser(user ? getStore().users.find((u) => u.phone === user.phone)?.id : null);
 }
 
-export async function api(method, path, body) {
+export async function api(method, path, body, { real = false } = {}) {
   const upperMethod = String(method || 'GET').toUpperCase();
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
 
@@ -36,7 +39,7 @@ export async function api(method, path, body) {
     }
   }
 
-  if (USE_MOCK && !(REAL_BOOKING && BOOKING_PATHS.test(normalizedPath))) {
+  if (USE_MOCK && !real && !(REAL_BOOKING && BOOKING_PATHS.test(normalizedPath))) {
     const handleMock = await getMockHandler();
     return handleMock(upperMethod, normalizedPath, body);
   }

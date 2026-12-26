@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
+import { QUEUE_POSITION } from '../db/queuePosition.js';
 import { saveRentRequest } from '../services/saveRentRequest.js';
 
 // '+91 98260 12345' and '098260 12345' both become '9826012345'
@@ -105,11 +106,7 @@ export function publicRoutes(pool) {
     // starts_at and operator_name stay empty until the schedule is built
     const { rows } = await pool.query(
       `SELECT b.booking_no, s.name AS service, b.village, fi.acres, b.days, b.wanted_on, b.status,
-              CASE WHEN b.status = 'confirmed' THEN (
-                SELECT count(*)::int FROM bookings q
-                WHERE q.service_id = b.service_id AND q.status = 'confirmed'
-                  AND (q.queue_at, q.id) <= (b.queue_at, b.id)
-              ) END AS queue_position,
+              ${QUEUE_POSITION} AS queue_position,
               NULL AS starts_at, NULL AS operator_name
        FROM bookings b
        JOIN services s ON s.id = b.service_id

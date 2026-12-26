@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ArrowUp, Plus } from 'lucide-react';
 import {
   Button,
@@ -16,7 +16,7 @@ import {
   TextArea,
   useToast,
 } from '../../components/index.js';
-import { api } from '../../lib/api.js';
+import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { cleanPhone, date, dateTime, money, number, phone, todayISO } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
 
@@ -27,6 +27,10 @@ const SOURCE_LABELS = {
   whatsapp: 'WhatsApp',
 };
 
+// Bookings from the database. Scheduling, tools, moving up the queue and booking by
+// phone are not in the backend yet, so those buttons are hidden with real data.
+const REAL = { real: REAL_STAFF_BOOKINGS };
+
 export function Bookings() {
   const toast = useToast();
   const navigate = useNavigate();
@@ -34,7 +38,7 @@ export function Bookings() {
 
   const [tab, setTab] = useState('requested');
   const [serviceFilter, setServiceFilter] = useState('');
-  const [newOpen, setNewOpen] = useState(() => searchParams.get('new') === '1');
+  const [newOpen, setNewOpen] = useState(() => !REAL_STAFF_BOOKINGS && searchParams.get('new') === '1');
   const [ticketId] = useState(() => searchParams.get('ticket') || '');
   const [selectedId, setSelectedId] = useState(null);
 
@@ -49,7 +53,7 @@ export function Bookings() {
     return qs ? `/bookings?${qs}` : '/bookings';
   }, [tab, serviceFilter]);
 
-  const bookingsApi = useApi(query);
+  const bookingsApi = useApi(query, { ...REAL, every: REAL_STAFF_BOOKINGS ? 15000 : 0 });
 
   // New booking form state
   const [fPhone, setFPhone] = useState(() => cleanPhone(searchParams.get('phone') || ''));
@@ -71,7 +75,7 @@ export function Bookings() {
   const [creatingBooking, setCreatingBooking] = useState(false);
 
   useEffect(() => {
-    if (searchParams.get('new') === '1') {
+    if (!REAL_STAFF_BOOKINGS && searchParams.get('new') === '1') {
       setNewOpen(true);
     }
   }, [searchParams]);
@@ -224,7 +228,7 @@ export function Bookings() {
   };
 
   // Detail panel state
-  const detailApi = useApi(selectedId ? `/bookings/${selectedId}` : null);
+  const detailApi = useApi(selectedId ? `/bookings/${selectedId}` : null, REAL);
   const selectedBooking = detailApi.data;
   const [actionLoading, setActionLoading] = useState(false);
   const [moveUpReason, setMoveUpReason] = useState('');
@@ -249,13 +253,14 @@ export function Bookings() {
     if (!selectedBooking) return;
     setActionLoading(true);
     try {
-      await api('PATCH', `/bookings/${selectedBooking.id}`, { status });
+      await api('PATCH', `/bookings/${selectedBooking.id}`, { status }, REAL);
       toast(status === 'confirmed' ? 'Booking confirmed' : 'Booking cancelled');
-      detailApi.reload();
-      bookingsApi.reload();
     } catch (err) {
       toast(err.message || 'Could not update booking', 'bad');
     } finally {
+      // Also after an error, because someone else may have changed this booking
+      detailApi.reload();
+      bookingsApi.reload();
       setActionLoading(false);
     }
   };
@@ -317,7 +322,7 @@ export function Bookings() {
       render: (r) => <span className="font-medium tabular-nums text-ink">{r.booking_no}</span>,
     },
     { key: 'farmer', label: 'Farmer', render: (r) => r.farmer?.name || '—' },
-    { key: 'village', label: 'Village', render: (r) => r.farmer?.village || '—' },
+    { key: 'village', label: 'Village', render: (r) => r.village || r.farmer?.village || '—' },
     { key: 'service', label: 'Service', render: (r) => r.service?.name || '—' },
     {
       key: 'size',
@@ -346,13 +351,25 @@ export function Bookings() {
     <Page
       title="Bookings"
       actions={
-        <Button kind="main" onClick={() => setNewOpen(true)}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          New booking
-        </Button>
+        REAL_STAFF_BOOKINGS ? null : (
+          <Button kind="main" onClick={() => setNewOpen(true)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            New booking
+          </Button>
+        )
       }
     >
       <div className="space-y-4">
+        {REAL_STAFF_BOOKINGS && searchParams.get('new') === '1' ? (
+          <p className="rounded-lg border border-line bg-card p-3 text-sm text-ink">
+            Booking by phone is not ready here yet. For now, fill in the{' '}
+            <Link to="/rent" className="font-medium text-brand hover:underline">
+              rent form
+            </Link>{' '}
+            for the farmer, then confirm the request on this page.
+          </p>
+        ) : null}
+
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <Tabs
             value={tab}
@@ -595,6 +612,22 @@ export function Bookings() {
                     {money(selectedBooking.price)} / {selectedBooking.service?.price_per}
                   </dd>
                 </div>
+                {selectedBooking.status === 'confirmed' && selectedBooking.queue_position ? (
+                  <div>
+                    <dt className="text-xs text-muted">Queue number</dt>
+                    <dd className="font-medium tabular-nums text-ink">#{selectedBooking.queue_position}</dd>
+                  </div>
+                ) : null}
+                {selectedBooking.contact_name &&
+                (selectedBooking.contact_name !== selectedBooking.farmer?.name ||
+                  selectedBooking.village !== selectedBooking.farmer?.village) ? (
+                  <div>
+                    <dt className="text-xs text-muted">Name on this request</dt>
+                    <dd className="text-ink">
+                      {selectedBooking.contact_name}, {selectedBooking.village}
+                    </dd>
+                  </div>
+                ) : null}
                 {selectedBooking.field ? (
                   <div>
                     <dt className="text-xs text-muted">Field</dt>
@@ -613,6 +646,12 @@ export function Bookings() {
                   <div>
                     <dt className="text-xs text-muted">Crop</dt>
                     <dd className="text-ink">{selectedBooking.crop}</dd>
+                  </div>
+                ) : null}
+                {selectedBooking.note ? (
+                  <div className="col-span-2">
+                    <dt className="text-xs text-muted">Farmer's note</dt>
+                    <dd className="whitespace-pre-line break-words text-ink">{selectedBooking.note}</dd>
                   </div>
                 ) : null}
                 {selectedBooking.starts_at ? (
@@ -634,7 +673,7 @@ export function Bookings() {
                 </Button>
               ) : null}
 
-              {selectedBooking.status === 'confirmed' ? (
+              {selectedBooking.status === 'confirmed' && !REAL_STAFF_BOOKINGS ? (
                 selectedBooking.service?.price_per === 'day' ? (
                   <Button
                     kind="main"
@@ -652,7 +691,7 @@ export function Bookings() {
                 )
               ) : null}
 
-              {selectedBooking.status === 'confirmed' && selectedBooking.queue_position > 1 ? (
+              {selectedBooking.status === 'confirmed' && selectedBooking.queue_position > 1 && !REAL_STAFF_BOOKINGS ? (
                 <Button onClick={() => setShowMoveUp((v) => !v)}>
                   <ArrowUp className="h-4 w-4" aria-hidden="true" />
                   Move to front

@@ -4,6 +4,7 @@ Built so far:
 
 - Login: `POST /api/login`, `GET /api/me`, `POST /api/logout`
 - Farmer's booking without login: `GET /api/public/services`, `GET /api/public/land-units`, `POST /api/public/rent`, `GET /api/public/track/:token`
+- Bookings for owner and staff: `GET /api/bookings`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id` to confirm or cancel
 
 ## Set up
 
@@ -29,7 +30,11 @@ In `client/.env` keep `VITE_USE_MOCK=true` and switch on the parts you want. All
 - `VITE_REAL_LOGIN=true`: login
 - `VITE_REAL_BOOKING=true`: prices, land units, the rent form and the track page
 
-A booking saved this way does not show on the staff Bookings page yet, because that page still uses demo data. To see the saved bookings in PostgreSQL:
+With both on, the staff Bookings page shows the saved bookings, and staff can confirm or cancel them. Confirming puts a booking at the end of the queue for its machine. The other staff pages (Schedule, Tickets, Tools, Bills, Dashboard) still show demo data, so saved bookings do not appear there yet.
+
+A booking also has `contact_name`, `village` and `note`, which are not in the API contract. They hold what the farmer typed on the form.
+
+To see the saved bookings in PostgreSQL:
 
 ```sql
 SELECT b.booking_no, f.name, f.phone, b.village, s.name AS service, b.wanted_on, b.status

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 
 export function useApi(path, options = {}) {
-  const { every = 0 } = options;
+  const { every = 0, real = false } = options;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(Boolean(path));
   const [error, setError] = useState(null);
@@ -22,7 +22,7 @@ export function useApi(path, options = {}) {
       setError(null);
 
       try {
-        const result = await api('GET', path);
+        const result = await api('GET', path, undefined, { real });
         if (reqId === activeRef.current) {
           setData(result);
           setLoading(false);
@@ -36,7 +36,7 @@ export function useApi(path, options = {}) {
         return null;
       }
     },
-    [path]
+    [path, real]
   );
 
   useEffect(() => {
