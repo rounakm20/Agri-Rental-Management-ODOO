@@ -1,0 +1,41 @@
+import { randomBytes } from 'node:crypto';
+
+// June to October is monsoon. November to May is winter, named by the year it started.
+export function seasonOf(day) {
+  const [year, month] = day.split('-').map(Number);
+  if (month >= 6 && month <= 10) return `monsoon-${year}`;
+  return `winter-${month >= 11 ? year : year - 1}`;
+}
+
+// Puts a finished job on the farmer's bill for that season and marks it billed.
+// Call inside the transaction that has locked the booking. bill_items allows each
+// booking only once, so a job can never be billed twice.
+export async function makeBill(db, bookingId) {
+  const found = await db.query(
+    `SELECT b.farmer_id, b.price, s.price_per, jd.amount,
+            s.name || ' (' || b.booking_no || ')' AS label,
+            CASE WHEN s.price_per = 'hour' THEN greatest(jd.end_meter - jd.start_meter - jd.stuck_hours, 0)
+                 ELSE jd.acres END AS quantity,
+            (coalesce(jd.finished_at, now()) AT TIME ZONE 'Asia/Kolkata')::date AS done_on
+     FROM bookings b
+     JOIN services s ON s.id = b.service_id
+     JOIN job_details jd ON jd.booking_id = b.id
+     WHERE b.id = $1`,
+    [bookingId]
+  );
+  const job = found.rows[0];
+
+  // DO UPDATE changes nothing, but it locks the bill and gives its id back
+  const bill = await db.query(
+    `INSERT INTO bills (farmer_id, season, public_token) VALUES ($1, $2, $3)
+     ON CONFLICT (farmer_id, season) DO UPDATE SET season = excluded.season
+     RETURNING id`,
+    [job.farmer_id, seasonOf(job.done_on), randomBytes(16).toString('base64url')]
+  );
+  await db.query(
+    `INSERT INTO bill_items (bill_id, booking_id, label, quantity, unit, price, amount, done_on)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [bill.rows[0].id, bookingId, job.label, job.quantity, job.price_per, job.price, job.amount, job.done_on]
+  );
+  await db.query("UPDATE bookings SET status = 'billed' WHERE id = $1", [bookingId]);
+}

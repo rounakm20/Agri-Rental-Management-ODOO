@@ -33,6 +33,14 @@ export default [
     },
   ],
   [
+    'GET',
+    '/my/bills',
+    () => {
+      const user = requireAuth(['farmer']);
+      return getStore().bills.filter((b) => b.farmer.phone === user.phone);
+    },
+  ],
+  [
     'POST',
     '/my/bookings',
     ({ body }) => {

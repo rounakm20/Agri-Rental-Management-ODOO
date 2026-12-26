@@ -277,8 +277,6 @@ export function JobDetail() {
     return Math.max(0, Number((totalHours - stuck).toFixed(2)));
   }, [totalHours, job]);
 
-  const farmerAgreed = job?.status === 'finished' && Boolean(job.job?.farmer_confirmed);
-
   return (
     <Page
       title={job ? `${job.farmer?.name} · ${job.booking_no}` : t.myJobsTitle}
@@ -442,7 +440,7 @@ export function JobDetail() {
           ) : null}
 
           {/* Step 3: Farmer check */}
-          {job.status === 'finished' && !farmerAgreed ? (
+          {job.status === 'finished' ? (
             <Card title={t.stepCheckTitle}>
               <div className="space-y-5">
                 <p className="text-base text-muted">{t.farmerPrompt}</p>
@@ -531,7 +529,7 @@ export function JobDetail() {
           ) : null}
 
           {/* Completed / disputed summary */}
-          {farmerAgreed || job.status === 'billed' || job.status === 'disputed' ? (
+          {job.status === 'billed' || job.status === 'disputed' ? (
             <Card title={t.stepDoneTitle}>
               <div className="space-y-4">
                 <p
@@ -539,7 +537,7 @@ export function JobDetail() {
                     job.status === 'disputed' ? 'text-bad' : 'text-good'
                   }`}
                 >
-                  {farmerAgreed ? t.confirmedMsg : job.status === 'billed' ? t.billedMsg : t.disputedMsg}
+                  {job.status === 'billed' ? t.billedMsg : t.disputedMsg}
                 </p>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="rounded-lg border border-line bg-page p-4">

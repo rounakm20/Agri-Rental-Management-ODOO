@@ -62,7 +62,6 @@ export const OP_TEXT = {
     cancelBtn: 'रद्द करें',
 
     billedMsg: 'किसान ने काम सही माना। बिल बन गया है।',
-    confirmedMsg: 'किसान ने काम सही माना। बिल ऑफिस बनाएगा।',
     disputedMsg: 'विवाद दर्ज हो गया है। ऑफिस टीम इसे देखेगी।',
 
     addDiesel: 'डीजल जोड़ें',
@@ -152,7 +151,6 @@ export const OP_TEXT = {
     cancelBtn: 'Cancel',
 
     billedMsg: 'Farmer confirmed the job. Ready for billing.',
-    confirmedMsg: 'Farmer confirmed the job. The office will make the bill.',
     disputedMsg: 'Dispute recorded. The office team will review it.',
 
     addDiesel: 'Add diesel',

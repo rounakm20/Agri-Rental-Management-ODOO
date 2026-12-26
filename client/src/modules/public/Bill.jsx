@@ -2,11 +2,17 @@ import { useParams } from 'react-router';
 import { Printer } from 'lucide-react';
 import { Button, Card, ErrorBox, Loading, Status } from '../../components/index.js';
 import { CONFIG } from '../../lib/config.js';
-import { date as formatDate, money, number } from '../../lib/format.js';
+import { date as formatDate, money, number, seasonName } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
 import { PublicHeader } from './PublicHeader.jsx';
-import { serviceUnitText } from './text.js';
+import { serviceDisplayName, serviceUnitText } from './text.js';
 import { useLang } from './useLang.js';
+
+// 'Seed Drill (DR-1001)' with the machine in the chosen language
+function itemLabel(label, lang) {
+  const [name, ...rest] = label.split(' (');
+  return [serviceDisplayName(name, lang), ...rest].join(' (');
+}
 
 export function Bill() {
   const { token } = useParams();
@@ -44,7 +50,7 @@ export function Bill() {
                     {lang === 'hi' ? CONFIG.businessNameHi : CONFIG.businessName}
                   </p>
                   <p className="mt-0.5 text-sm text-muted">
-                    {t.billSeason}: {bill.season}
+                    {t.billSeason}: {seasonName(bill.season, lang)}
                   </p>
                 </div>
                 <div className="sm:text-right">
@@ -69,23 +75,29 @@ export function Bill() {
                     <thead>
                       <tr className="border-b border-line bg-page">
                         <th className="px-3 py-2.5 text-left font-medium text-muted">{t.billItem}</th>
-                        <th className="px-3 py-2.5 text-left font-medium text-muted">{t.billDate}</th>
+                        <th className="hidden px-3 py-2.5 text-left font-medium text-muted sm:table-cell">{t.billDate}</th>
                         <th className="px-3 py-2.5 text-right font-medium text-muted">{t.billQty}</th>
-                        <th className="px-3 py-2.5 text-right font-medium text-muted">{t.billRate}</th>
+                        <th className="hidden px-3 py-2.5 text-right font-medium text-muted sm:table-cell">{t.billRate}</th>
                         <th className="px-3 py-2.5 text-right font-medium text-muted">{t.billAmount}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
                       {(bill.items || []).map((item) => (
                         <tr key={item.id}>
-                          <td className="px-3 py-2.5 text-ink">{item.label}</td>
-                          <td className="px-3 py-2.5 whitespace-nowrap text-muted">
+                          <td className="px-3 py-2.5 text-ink">
+                            {itemLabel(item.label, lang)}
+                            {/* On a phone the date and rate have no columns of their own */}
+                            <p className="text-xs text-muted sm:hidden">
+                              {formatDate(item.date, t.locale)} · {money(item.price)} / {serviceUnitText(item.unit, lang)}
+                            </p>
+                          </td>
+                          <td className="hidden px-3 py-2.5 whitespace-nowrap text-muted sm:table-cell">
                             {formatDate(item.date, t.locale)}
                           </td>
                           <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums text-ink">
                             {number(item.quantity, 2)} {serviceUnitText(item.unit, lang)}
                           </td>
-                          <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums text-ink">
+                          <td className="hidden px-3 py-2.5 text-right whitespace-nowrap tabular-nums text-ink sm:table-cell">
                             {money(item.price)}
                           </td>
                           <td className="px-3 py-2.5 text-right whitespace-nowrap font-medium tabular-nums text-ink">

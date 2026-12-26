@@ -112,7 +112,8 @@ test('a job goes from the schedule to the operator, and everyone sees each new s
   expect((await call('staff', 'GET', `/bookings/${job.id}`)).data).toEqual(finished.data);
 
   const agreed = await confirm(job.id, { agreed: true });
-  expect(agreed.data).toMatchObject({ status: 'finished', job: { farmer_confirmed: true } });
+  expect(agreed.data).toMatchObject({ status: 'billed', job: { farmer_confirmed: true } });
+  expect(await track(job)).toBe('billed');
   expect((await confirm(job.id, { agreed: true })).status).toBe(409);
   expect((await confirm(job.id, { agreed: false, note: 'No' })).status).toBe(409);
   const { rows } = await pool.query('SELECT id, current_meter FROM resources WHERE current_meter IS NOT NULL');
@@ -230,6 +231,6 @@ test('staff settle a complaint once with new numbers', async () => {
   expect(await track(job)).toBe('disputed');
   expect((await settle({ note: '' })).status).toBe(400);
   expect((await settle({ end_meter: 50 })).status).toBe(400);
-  expect((await settle()).data).toMatchObject({ status: 'finished', job: { acres: 2.5, amount: 2250, farmer_confirmed: true } });
+  expect((await settle()).data).toMatchObject({ status: 'billed', job: { acres: 2.5, amount: 2250, farmer_confirmed: true } });
   expect((await settle()).status).toBe(409);
 });

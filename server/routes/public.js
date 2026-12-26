@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
+import { SELECT_BILL, withoutPhone } from '../db/selectBill.js';
 import { TRACK_COLUMNS, TRACK_TABLES } from '../db/selectTrack.js';
 import { farmerInput, requiredText } from '../services/farmerInput.js';
 import { saveRentRequest } from '../services/saveRentRequest.js';
@@ -103,6 +104,12 @@ export function publicRoutes(pool) {
     );
     if (!rows[0]) return res.status(404).json({ error: 'Booking not found' });
     res.json(rows[0]);
+  });
+
+  router.get('/bill/:token', async (req, res) => {
+    const { rows } = await pool.query(`${SELECT_BILL} WHERE b.public_token = $1`, [req.params.token]);
+    if (!rows[0]) return res.status(404).json({ error: 'Bill not found' });
+    res.json(withoutPhone(rows[0]));
   });
 
   return router;

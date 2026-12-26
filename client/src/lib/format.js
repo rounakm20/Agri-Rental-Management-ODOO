@@ -99,3 +99,11 @@ export function priceUnitLabel(unit, lang = 'en') {
   if (unit === 'day') return 'day';
   return unit;
 }
+
+// 'winter-2026' becomes 'Winter 2026-27'. Other text stays as it is.
+export function seasonName(season, lang = 'en') {
+  const [, kind, year] = /^(monsoon|winter)-(\d{4})$/.exec(season ?? '') || [];
+  if (!kind) return season || '—';
+  const names = lang === 'hi' ? { monsoon: 'मानसून', winter: 'सर्दी' } : { monsoon: 'Monsoon', winter: 'Winter' };
+  return kind === 'winter' ? `${names.winter} ${year}-${String(Number(year) + 1).slice(2)}` : `${names.monsoon} ${year}`;
+}

@@ -1,4 +1,5 @@
 import { transaction } from '../db/transaction.js';
+import { makeBill } from './makeBill.js';
 import { UserError } from './userError.js';
 
 const OVERLAP = '23P01'; // PostgreSQL's code when the no_overlap rule stops a change
@@ -64,7 +65,7 @@ export function finishJob(pool, { bookingId, operatorId, work, photo }) {
   return transaction(pool, async (db) => {
     const { booking, job } = await lockJob(db, { bookingId, operatorId, needs: 'in_progress' });
     await saveWork(db, { bookingId, booking, job, work });
-    await db.query('UPDATE job_details SET stuck_reason = $2, photo = $3 WHERE booking_id = $1', [
+    await db.query('UPDATE job_details SET stuck_reason = $2, photo = $3, finished_at = now() WHERE booking_id = $1', [
       bookingId, work.stuck_reason, photo,
     ]);
     // Same lock order as in bookMachines.js, so the two never wait for each other forever
@@ -92,17 +93,15 @@ async function saveRealEnd(db, bookingId) {
 }
 
 // The farmer looks at the hours, acres and price on the operator's phone.
-// The booking becomes "billed" only when the bill itself is made.
+// If the farmer agrees, the job goes on the bill. If not, staff settle it first.
 export function confirmJob(pool, { bookingId, operatorId, agreed, note }) {
   return transaction(pool, async (db) => {
     await lockJob(db, { bookingId, operatorId, needs: 'finished' });
-    const { rowCount } = await db.query(
-      `UPDATE job_details SET farmer_confirmed = $2, dispute_note = $3
-       WHERE booking_id = $1 AND NOT farmer_confirmed`,
-      [bookingId, agreed, agreed ? '' : note]
-    );
-    if (rowCount === 0) throw new UserError(409, 'The farmer has already agreed');
-    if (!agreed) await setStatus(db, bookingId, 'disputed');
+    await db.query('UPDATE job_details SET farmer_confirmed = $2, dispute_note = $3 WHERE booking_id = $1', [
+      bookingId, agreed, agreed ? '' : note,
+    ]);
+    if (agreed) await makeBill(db, bookingId);
+    else await setStatus(db, bookingId, 'disputed');
   });
 }
 
@@ -115,6 +114,6 @@ export function resolveJob(pool, { bookingId, work, note }) {
       bookingId, note,
     ]);
     await saveMeter(db, bookingId, work.end_meter);
-    await setStatus(db, bookingId, 'finished');
+    await makeBill(db, bookingId);
   });
 }

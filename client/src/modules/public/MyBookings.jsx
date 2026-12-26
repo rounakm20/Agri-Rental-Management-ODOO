@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { Button, Card, Empty, ErrorBox, Input, Loading, Status, useToast } from '../../components/index.js';
 import { api } from '../../lib/api.js';
 import { useAuth } from '../../lib/auth.jsx';
-import { date as formatDate, dateTime, number } from '../../lib/format.js';
+import { date as formatDate, dateTime, money, number, seasonName } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
 import { PublicHeader } from './PublicHeader.jsx';
 import { serviceDisplayName } from './text.js';
@@ -41,6 +41,29 @@ function BookingRow({ booking, lang, t }) {
   );
 }
 
+function BillRow({ bill, lang, t }) {
+  return (
+    <li>
+      <Link
+        to={`/bill/${bill.public_token}`}
+        className="flex items-center gap-3 rounded-lg border border-line bg-card p-4 transition-colors duration-150 hover:border-brand"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="text-lg font-semibold text-ink">{seasonName(bill.season, lang)}</p>
+          <p className="text-sm tabular-nums text-muted">
+            {t.billTotal} {money(bill.total)} · {t.billPaid} {money(bill.paid)}
+          </p>
+        </div>
+        <div className="shrink-0 text-right">
+          <Status value={bill.due > 0 ? 'due' : 'paid'} label={bill.due > 0 ? t.billDue : t.billAllPaid} />
+          {bill.due > 0 ? <p className="text-lg font-semibold tabular-nums text-ink">{money(bill.due)}</p> : null}
+        </div>
+        <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+      </Link>
+    </li>
+  );
+}
+
 export function MyBookings() {
   const { lang, t, toggleLang } = useLang();
   const { user } = useAuth();
@@ -48,6 +71,8 @@ export function MyBookings() {
   const navigate = useNavigate();
   const toAdd = useLocation().state?.add; // comes from a track page
   const { data, loading, error, reload } = useApi('/my/bookings', { every: 15000 });
+
+  const billsApi = useApi('/my/bills', { every: 15000 });
 
   const [link, setLink] = useState('');
   const [addError, setAddError] = useState(null);
@@ -62,6 +87,7 @@ export function MyBookings() {
         toast(`${added.booking_no}: ${t.addDone}`);
         setLink('');
         reload();
+        billsApi.reload();
       } catch (err) {
         setAddError(err?.status === 404 ? t.errAdd : err?.message);
       } finally {
@@ -115,6 +141,21 @@ export function MyBookings() {
               <BookingRow key={b.track_token} booking={b} lang={lang} t={t} />
             ))}
           </ul>
+        ) : null}
+
+        {data?.some((b) => b.status === 'billed') ? (
+          <section className="space-y-3">
+            <h2 className="font-display text-2xl leading-snug text-brand">{t.myBills}</h2>
+            {billsApi.error && !billsApi.data ? (
+              <ErrorBox error={billsApi.error} onRetry={billsApi.reload} retryLabel={t.tryAgain} />
+            ) : null}
+            <ul className="space-y-3">
+              {(billsApi.data || []).map((bill) => (
+                <BillRow key={bill.id} bill={bill} lang={lang} t={t} />
+              ))}
+            </ul>
+            <p className="text-sm text-muted">{t.myBillsNote}</p>
+          </section>
         ) : null}
 
         <Card title={t.addTitle}>

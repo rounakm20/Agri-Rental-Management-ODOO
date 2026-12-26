@@ -15,10 +15,10 @@ import { REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { useApi } from '../../lib/useApi.js';
 import { useOpLang } from './useOpLang.js';
 
-function actionLabel({ status, job }, t) {
+function actionLabel(status, t) {
   if (status === 'scheduled') return t.actionStart;
   if (status === 'in_progress') return t.actionFinish;
-  if (status === 'finished' && !job?.farmer_confirmed) return t.actionConfirm;
+  if (status === 'finished') return t.actionConfirm;
   return t.actionView;
 }
 
@@ -74,7 +74,7 @@ export function MyJobs() {
             const isPrimary =
               job.status === 'scheduled' ||
               job.status === 'in_progress' ||
-              (job.status === 'finished' && !job.job?.farmer_confirmed);
+              job.status === 'finished';
 
             return (
               <article
@@ -131,7 +131,7 @@ export function MyJobs() {
                         : 'border-line bg-card text-ink hover:bg-page'
                     }`}
                   >
-                    {actionLabel(job, t)}
+                    {actionLabel(job.status, t)}
                   </Link>
                 </div>
               </article>

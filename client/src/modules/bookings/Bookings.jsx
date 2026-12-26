@@ -302,7 +302,7 @@ export function Bookings() {
         stuck_hours: Number(dStuckHours || 0),
         note: dNote.trim(),
       }, REAL);
-      toast(REAL_STAFF_BOOKINGS ? 'Dispute settled' : 'Dispute settled and billed');
+      toast('Dispute settled and billed');
       detailApi.reload();
       bookingsApi.reload();
     } catch (err) {
@@ -703,9 +703,7 @@ export function Bookings() {
                   {selectedBooking.status === 'finished' && REAL_STAFF_BOOKINGS ? (
                     <div className="col-span-2">
                       <dt className="text-xs text-muted">Farmer</dt>
-                      <dd className="text-ink">
-                        {selectedBooking.job.farmer_confirmed ? 'Agreed with the work' : 'Not checked yet'}
-                      </dd>
+                      <dd className="text-ink">Has not checked the work yet</dd>
                     </div>
                   ) : null}
                 </dl>
@@ -831,7 +829,7 @@ export function Bookings() {
                     onChange={(e) => setDNote(e.target.value)}
                   />
                   <Button kind="main" type="submit" loading={actionLoading} className="w-full">
-                    {REAL_STAFF_BOOKINGS ? 'Settle' : 'Settle & bill'}
+                    Settle & bill
                   </Button>
                 </form>
               </div>

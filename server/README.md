@@ -9,6 +9,8 @@ Built so far:
 - Schedule for owner and staff: `GET /api/resources`, `GET /api/schedule?date=`, `GET /api/free-resources`, `POST /api/jobs`, `PUT /api/jobs/:booking_id`, `POST /api/schedule/block`
 - Operator's own jobs: `GET /api/my-jobs?date=`, `POST /api/jobs/:booking_id/start`, `/finish` (with a photo) and `/confirm`
 - Staff settle a complaint: `POST /api/jobs/:booking_id/resolve`
+- Bills for owner and staff: `GET /api/bills?status=&village=`, `GET /api/bills/:id`, `POST /api/bills/:id/payments`
+- Bill link and the farmer's own bills: `GET /api/public/bill/:token`, `GET /api/my/bills`
 
 ## Set up
 
@@ -36,7 +38,7 @@ In `client/.env` keep `VITE_USE_MOCK=true` and switch on the parts you want. All
 
 With both on, the staff Bookings page shows the saved bookings, and staff can confirm or cancel them. Confirming puts a booking at the end of the queue for its machine. The Schedule page then gives it the machines, an operator and a time.
 
-The operator then sees the job on My Jobs. Tickets, Tools, Bills, Repairs, Insights and Dashboard also show demo data.
+The operator then sees the job on My Jobs, and the finished work goes to the Bills page. Tickets, Messages, Tools, Repairs, Insights and Dashboard still show demo data.
 
 A booking also has `contact_name`, `village` and `note`, which are not in the API contract. They hold what the farmer typed on the form.
 
@@ -58,9 +60,19 @@ There is no way to reset a forgotten PIN yet.
 An operator sees and changes only jobs where they are in the schedule. For any other job the answer is 404. `resources.user_id` says which login belongs to which operator, and `db:seed` fills it for the two demo operators.
 
 - `finish` works out the amount: hours without the stuck time, or acres, times the price. It also saves the real end time on the board, unless the next job already has that time.
-- When the farmer agrees, the booking stays `finished` and `job.farmer_confirmed` becomes true. The API contract says `billed` here, but there are no real bills yet. The Bills part should make the bill from these and then set `billed`. The same goes for `resolve`.
+- When the farmer agrees, or staff settle a complaint, the job goes on the bill and the booking becomes `billed`.
 - Photos are saved in `uploads/` (not in Git) under a random name, up to 5 MB. Only owner, staff and operators can open them. `UPLOAD_DIR` changes the folder.
 - Diesel and breakdowns are not built yet, so those two buttons are hidden when real data is on.
+
+## Bills and payments
+
+`services/makeBill.js` puts a job on the farmer's bill in the same transaction as the farmer's answer. There is one bill for each farmer and season (`monsoon-2026` is June to October, `winter-2026` is November to May), and `bill_items.booking_id` is unique, so a job is never billed twice. The total and the due amount are added up from the items and payments each time, never saved.
+
+A payment locks the bill first, so payments at the same moment cannot go over the due amount.
+
+A farmer's account shows a bill only when every booking on it is in that account, for the same reason as above: there is no OTP. Anyone with the bill link can open that bill, but it has no phone number.
+
+Not built yet: payment reminders (they need WhatsApp, so the button is hidden with real data), small tools on the bill, and the straw reaper ticket after a harvest.
 
 ## No double booking
 

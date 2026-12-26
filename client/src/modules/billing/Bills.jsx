@@ -14,9 +14,11 @@ import {
   Tabs,
   useToast,
 } from '../../components/index.js';
-import { api } from '../../lib/api.js';
-import { date, money, phone, todayISO } from '../../lib/format.js';
+import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
+import { date, money, phone, seasonName, todayISO } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
+
+const REAL = { real: REAL_STAFF_BOOKINGS };
 
 export function Bills() {
   const toast = useToast();
@@ -37,9 +39,9 @@ export function Bills() {
     return `/bills?${sp.toString()}`;
   }, [tab, villageFilter]);
 
-  const allBillsApi = useApi('/bills');
-  const billsApi = useApi(query);
-  const detailApi = useApi(selectedId ? `/bills/${selectedId}` : null);
+  const allBillsApi = useApi('/bills', REAL);
+  const billsApi = useApi(query, { ...REAL, every: REAL_STAFF_BOOKINGS ? 15000 : 0 });
+  const detailApi = useApi(selectedId ? `/bills/${selectedId}` : null, REAL);
 
   const villages = useMemo(() => {
     const list = allBillsApi.data || [];
@@ -82,7 +84,7 @@ export function Bills() {
         amount: amt,
         method: payMethod,
         paid_on: payDate,
-      });
+      }, REAL);
       toast('Payment recorded');
       setPayAmount('');
       detailApi.reload();
@@ -122,7 +124,7 @@ export function Bills() {
   const columns = [
     { key: 'farmer', label: 'Farmer', render: (r) => <span className="font-medium text-ink">{r.farmer?.name}</span> },
     { key: 'village', label: 'Village', render: (r) => r.farmer?.village || '—' },
-    { key: 'season', label: 'Season' },
+    { key: 'season', label: 'Season', render: (r) => seasonName(r.season) },
     { key: 'total', label: 'Total', align: 'right', render: (r) => money(r.total) },
     { key: 'paid', label: 'Paid', align: 'right', render: (r) => money(r.paid) },
     {
@@ -204,7 +206,7 @@ export function Bills() {
                     {bill.farmer?.village} · {phone(bill.farmer?.phone)}
                   </p>
                 </div>
-                <span className="text-xs text-muted">{bill.season}</span>
+                <span className="text-xs text-muted">{seasonName(bill.season)}</span>
               </div>
 
               <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3 text-center">
@@ -226,7 +228,8 @@ export function Bills() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {bill.due > 0 ? (
+              {/* Reminders need the WhatsApp part, which is still demo only */}
+              {bill.due > 0 && !REAL_STAFF_BOOKINGS ? (
                 <Button loading={reminding} onClick={handleRemind}>
                   <Send className="h-4 w-4" aria-hidden="true" />
                   Send reminder
@@ -305,6 +308,7 @@ export function Bills() {
                 <Input
                   label="Date"
                   type="date"
+                  max={todayISO()}
                   value={payDate}
                   onChange={(e) => setPayDate(e.target.value)}
                 />
