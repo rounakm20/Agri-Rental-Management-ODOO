@@ -13,6 +13,7 @@ import {
 import { api } from '../../lib/api.js';
 import { cleanPhone, date as formatDate, money, number, todayISO } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
+import { MachineArt, machineKind } from './MachineArt.jsx';
 import { PublicHeader } from './PublicHeader.jsx';
 import { serviceDisplayName, serviceUnitText, unitDisplayName } from './text.js';
 import { useLang } from './useLang.js';
@@ -20,7 +21,8 @@ import { useLang } from './useLang.js';
 export function Rent() {
   const { lang, t, toggleLang } = useLang();
   const [searchParams] = useSearchParams();
-  const preselectedServiceId = searchParams.get('service') || '';
+  const fromUrl = (key) => searchParams.get(key) || ''; // filled by the price check on the landing page
+  const preselectedServiceId = fromUrl('service');
 
   const servicesApi = useApi('/public/services');
   const unitsApi = useApi('/public/land-units');
@@ -28,12 +30,12 @@ export function Rent() {
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
     service_id: preselectedServiceId,
-    district: '',
-    unit: '',
-    amount: '',
+    district: fromUrl('district'),
+    unit: fromUrl('unit'),
+    amount: fromUrl('amount'),
     village: '',
     crop: '',
-    days: '1',
+    days: fromUrl('days') || '1',
     wanted_on: todayISO(),
     name: '',
     phone: '',
@@ -66,7 +68,8 @@ export function Rent() {
     const list = unitsApi.data || [];
     if (list.length === 0) return;
     setForm((prev) => {
-      const nextDistrict = prev.district || list[0].district;
+      const known = list.some((u) => u.district === prev.district);
+      const nextDistrict = known ? prev.district : list[0].district;
       const unitsForDistrict = list.filter((u) => u.district === nextDistrict);
       const nextUnit = unitsForDistrict.some((u) => u.unit === prev.unit)
         ? prev.unit
@@ -245,7 +248,7 @@ export function Rent() {
               <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:justify-center">
                 <Link
                   to={`/track/${confirmation.track_token}`}
-                  className="inline-flex min-h-12 items-center justify-center rounded-lg border border-brand bg-brand px-6 text-base font-medium text-white transition-colors duration-150 hover:opacity-90"
+                  className="inline-flex min-h-12 items-center justify-center rounded-lg border border-brand bg-brand px-6 text-base font-medium text-butter transition-colors duration-150 hover:bg-brand-deep"
                 >
                   {t.openTrack}
                 </Link>
@@ -269,7 +272,7 @@ export function Rent() {
           <Link to="/" className="text-sm font-medium text-brand hover:underline">
             {t.backHome}
           </Link>
-          <h1 className="mt-2 text-2xl font-semibold text-ink">{t.rentTitle}</h1>
+          <h1 className="mt-2 font-display text-3xl leading-snug text-brand sm:text-4xl sm:leading-snug">{t.rentTitle}</h1>
           <p className="mt-1 text-base text-muted">{t.rentSub}</p>
         </div>
 
@@ -284,7 +287,7 @@ export function Rent() {
                 key={label}
                 className={`rounded-lg border px-2 py-2 text-center text-xs font-medium sm:text-sm ${
                   active
-                    ? 'border-brand bg-brand text-white'
+                    ? 'border-brand bg-brand text-butter'
                     : done
                     ? 'border-brand bg-card text-brand'
                     : 'border-line bg-card text-muted'
@@ -331,13 +334,15 @@ export function Rent() {
                         key={service.id}
                         type="button"
                         onClick={() => setField('service_id', String(service.id))}
-                        className={`flex w-full min-h-16 cursor-pointer items-center justify-between gap-3 rounded-lg border p-4 text-left transition-colors duration-150 ${
+                        aria-pressed={selected}
+                        className={`flex w-full min-h-20 cursor-pointer items-center gap-3 rounded-lg border-2 p-3 text-left transition-colors duration-150 sm:gap-4 sm:p-4 ${
                           selected
-                            ? 'border-brand bg-page'
-                            : 'border-line bg-card hover:bg-page'
+                            ? 'border-brand bg-butter'
+                            : 'border-line bg-card hover:border-brand'
                         }`}
                       >
-                        <div>
+                        <MachineArt kind={machineKind(service)} className="w-20 shrink-0 sm:w-24" />
+                        <div className="min-w-0 flex-1">
                           <p className="text-base font-semibold text-ink">
                             {serviceDisplayName(service, lang)}
                           </p>
@@ -527,7 +532,7 @@ export function Rent() {
                     <div className="flex justify-between gap-4 p-3.5">
                       <dt className="text-muted">{t.wantedOn}</dt>
                       <dd className="text-right font-medium text-ink">
-                        {formatDate(form.wanted_on)}
+                        {formatDate(form.wanted_on, t.locale)}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-4 p-3.5">

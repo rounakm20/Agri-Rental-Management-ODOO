@@ -1,7 +1,7 @@
 import { Loader2 } from 'lucide-react';
 
 const KIND_STYLES = {
-  main: 'border border-brand bg-brand text-white hover:opacity-90',
+  main: 'border border-brand bg-brand text-butter hover:bg-brand-deep',
   plain: 'border border-line bg-card text-ink hover:bg-page',
   danger: 'border border-bad bg-card text-bad hover:bg-bad hover:text-white',
 };

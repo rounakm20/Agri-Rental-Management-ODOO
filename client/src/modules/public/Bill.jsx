@@ -80,7 +80,7 @@ export function Bill() {
                         <tr key={item.id}>
                           <td className="px-3 py-2.5 text-ink">{item.label}</td>
                           <td className="px-3 py-2.5 whitespace-nowrap text-muted">
-                            {formatDate(item.date)}
+                            {formatDate(item.date, t.locale)}
                           </td>
                           <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums text-ink">
                             {number(item.quantity, 2)} {serviceUnitText(item.unit, lang)}
@@ -109,7 +109,7 @@ export function Bill() {
                         className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
                       >
                         <div className="flex items-center gap-3">
-                          <span className="text-muted">{formatDate(payment.paid_on)}</span>
+                          <span className="text-muted">{formatDate(payment.paid_on, t.locale)}</span>
                           <span className="font-medium text-ink">
                             {payment.method === 'upi' ? t.methodUpi : t.methodCash}
                           </span>

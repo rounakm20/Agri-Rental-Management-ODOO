@@ -101,14 +101,14 @@ export function Messages() {
                           <div
                             className={`max-w-[85%] rounded-lg border px-4 py-2.5 text-sm sm:max-w-md ${
                               out
-                                ? 'border-brand bg-brand text-white'
+                                ? 'border-brand bg-brand text-butter'
                                 : 'border-line bg-page text-ink'
                             }`}
                           >
                             <p>{msg.text}</p>
                             <div
                               className={`mt-1.5 flex items-center justify-end gap-2 text-[11px] ${
-                                out ? 'text-white/80' : 'text-muted'
+                                out ? 'text-butter/80' : 'text-muted'
                               }`}
                             >
                               <span>{dateTime(msg.created_at)}</span>

@@ -93,24 +93,24 @@ export function Insights() {
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={rows} layout="vertical" margin={{ top: 8, right: 40, left: 16, bottom: 8 }}>
-                  <CartesianGrid stroke="#E7E5E4" horizontal={false} />
-                  <XAxis type="number" tick={{ fill: '#57534E', fontSize: 12 }} />
+                  <CartesianGrid stroke="#E6DFC4" horizontal={false} />
+                  <XAxis type="number" tick={{ fill: '#47607A', fontSize: 12 }} />
                   <YAxis
                     type="category"
                     dataKey="name"
                     width={150}
-                    tick={{ fill: '#1C1917', fontSize: 12 }}
+                    tick={{ fill: '#0B2A47', fontSize: 12 }}
                   />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: '#FFFFFF',
-                      border: '1px solid #E7E5E4',
+                      border: '1px solid #E6DFC4',
                       borderRadius: '8px',
                       fontSize: '12px',
                     }}
                   />
-                  <Bar dataKey="hours_used" name="Hours" fill="#166534" radius={[0, 4, 4, 0]}>
-                    <LabelList dataKey="hours_used" position="right" fill="#1C1917" fontSize={12} />
+                  <Bar dataKey="hours_used" name="Hours" fill="#0F3C65" radius={[0, 4, 4, 0]}>
+                    <LabelList dataKey="hours_used" position="right" fill="#0B2A47" fontSize={12} />
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>

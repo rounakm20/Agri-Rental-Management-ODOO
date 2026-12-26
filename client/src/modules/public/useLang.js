@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { TEXT } from './text.js';
 
 const LANG_KEY = 'dharti_lang';
@@ -27,6 +27,11 @@ export function useLang() {
       return next;
     });
   }, []);
+
+  // Screen readers and the browser need to know which language is showing
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   return { lang, t: TEXT[lang], toggleLang };
 }

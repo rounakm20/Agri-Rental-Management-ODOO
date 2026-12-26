@@ -53,6 +53,14 @@ npm run build
 npm run preview
 ```
 
+## Design
+
+- Colours: Buttermilk `#FFF2BA` (`butter`) and Midnight Blue `#0F3C65` (`brand`). All colours are set once in `src/index.css`. No gradients.
+- Fonts: Rozha One for big headings (`font-display`) and Mukta for everything else. Both cover Hindi and English and ship with the app, so no internet is needed.
+- Machine drawings are SVG code in `src/modules/public/MachineArt.jsx`.
+- Landing page words are in `src/modules/public/landingText.js`; other public pages use `text.js`.
+- Business phone, area and hours are in `src/lib/config.js`.
+
 ## Module structure
 
 - `src/lib/` — `api.js`, `useApi.js`, `auth.jsx`, `format.js`, `config.js`

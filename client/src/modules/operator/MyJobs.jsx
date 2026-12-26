@@ -123,7 +123,7 @@ export function MyJobs() {
                     to={`/app/my-jobs/${job.id}?date=${encodeURIComponent(selectedDate)}`}
                     className={`inline-flex min-h-12 items-center justify-center rounded-lg border px-4 text-base font-medium transition-colors duration-150 sm:flex-1 ${
                       isPrimary
-                        ? 'border-brand bg-brand text-white hover:opacity-90'
+                        ? 'border-brand bg-brand text-butter hover:bg-brand-deep'
                         : 'border-line bg-card text-ink hover:bg-page'
                     }`}
                   >

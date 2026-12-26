@@ -113,21 +113,21 @@ export function Dashboard() {
                 <div className="h-72 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.by_machine} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
-                      <CartesianGrid stroke="#E7E5E4" vertical={false} />
-                      <XAxis dataKey="name" tick={{ fill: '#1C1917', fontSize: 12 }} />
-                      <YAxis tick={{ fill: '#57534E', fontSize: 12 }} />
+                      <CartesianGrid stroke="#E6DFC4" vertical={false} />
+                      <XAxis dataKey="name" tick={{ fill: '#0B2A47', fontSize: 12 }} />
+                      <YAxis tick={{ fill: '#47607A', fontSize: 12 }} />
                       <Tooltip
                         formatter={(val) => money(val)}
                         contentStyle={{
                           backgroundColor: '#FFFFFF',
-                          border: '1px solid #E7E5E4',
+                          border: '1px solid #E6DFC4',
                           borderRadius: '8px',
                           fontSize: '12px',
                         }}
                       />
                       <Legend wrapperStyle={{ fontSize: '12px' }} />
-                      <Bar dataKey="income" name="Income" fill="#166534" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="cost" name="Cost" fill="#B45309" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="income" name="Income" fill="#0F3C65" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="cost" name="Cost" fill="#C98A1B" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

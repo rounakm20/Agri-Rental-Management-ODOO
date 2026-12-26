@@ -52,7 +52,7 @@ function toTimeInput(iso) {
 }
 
 const BLOCK_STYLES = {
-  job: 'bg-brand text-white border-brand',
+  job: 'bg-brand text-butter border-brand',
   leave: 'bg-warn text-white border-warn',
   repair: 'bg-bad text-white border-bad',
 };

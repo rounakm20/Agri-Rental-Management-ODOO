@@ -1,17 +1,21 @@
 @import "tailwindcss";
 
 @theme {
-  --color-page: #fafaf9;
+  --color-page: #fffdf5;
   --color-card: #ffffff;
-  --color-line: #e7e5e4;
-  --color-ink: #1c1917;
-  --color-muted: #57534e;
-  --color-brand: #166534;
+  --color-line: #e6dfc4;
+  --color-ink: #0b2a47;
+  --color-muted: #47607a;
+  --color-brand: #0f3c65;
+  --color-brand-deep: #0a2c4c;
+  --color-butter: #fff2ba;
+  --color-butter-deep: #f2d978;
   --color-good: #15803d;
   --color-warn: #b45309;
   --color-bad: #b91c1c;
 
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Devanagari", "Noto Sans", sans-serif;
+  --font-display: "Rozha One", "Noto Serif Devanagari", Georgia, serif;
+  --font-sans: "Mukta", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans Devanagari", "Noto Sans", sans-serif;
 }
 
 @layer base {
@@ -34,6 +38,34 @@
   :focus-visible {
     outline: 2px solid var(--color-brand);
     outline-offset: 2px;
+  }
+
+  /* Focus ring stays visible on Midnight Blue areas */
+  .on-dark :focus-visible {
+    outline-color: var(--color-butter);
+  }
+
+  ::selection {
+    background-color: var(--color-butter-deep);
+    color: var(--color-ink);
+  }
+}
+
+/* The hero tractor drives in once, then stops. */
+@keyframes drive-in {
+  from { transform: translateX(-55%); }
+  to { transform: translateX(0); }
+}
+@keyframes wheel-roll {
+  from { transform: rotate(-540deg); }
+  to { transform: rotate(0deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drive-in { animation: drive-in 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .drive-in .wheel {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: wheel-roll 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
 }
 

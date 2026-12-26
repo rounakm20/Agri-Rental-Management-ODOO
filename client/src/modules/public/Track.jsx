@@ -25,7 +25,7 @@ export function Track() {
           <Link to="/" className="text-sm font-medium text-brand hover:underline">
             {t.backHome}
           </Link>
-          <h1 className="mt-2 text-2xl font-semibold text-ink">{t.trackTitle}</h1>
+          <h1 className="mt-2 font-display text-3xl leading-snug text-brand">{t.trackTitle}</h1>
         </div>
 
         {trackApi.loading ? <Loading /> : null}
@@ -43,7 +43,10 @@ export function Track() {
                     {data.booking_no}
                   </p>
                 </div>
-                <Status value={data.status} />
+                <Status
+                  value={data.status}
+                  label={t.trackSteps.find((s) => s.key === data.status)?.label || t.trackOther[data.status]}
+                />
               </div>
 
               {data.status === 'disputed' ? (
@@ -122,7 +125,7 @@ export function Track() {
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-muted">{t.trackDate}</dt>
                   <dd className="text-right font-medium text-ink">
-                    {formatDate(data.wanted_on)}
+                    {formatDate(data.wanted_on, t.locale)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4 py-3">
@@ -134,7 +137,7 @@ export function Track() {
                 <div className="flex justify-between gap-4 py-3">
                   <dt className="text-muted">{t.trackTime}</dt>
                   <dd className="text-right font-medium text-ink">
-                    {data.starts_at ? dateTime(data.starts_at) : t.trackNotScheduled}
+                    {data.starts_at ? dateTime(data.starts_at, t.locale) : t.trackNotScheduled}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4 py-3 last:pb-0">
