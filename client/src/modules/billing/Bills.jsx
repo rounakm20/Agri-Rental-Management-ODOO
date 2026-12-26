@@ -57,6 +57,15 @@ export function Bills() {
 
   const bill = detailApi.data;
 
+  // Who still has to pay, for all bills of one farmer together
+  const owing = useMemo(() => {
+    const farmers = new Map();
+    for (const { farmer, due } of allBillsApi.data || []) {
+      if (due > 0) farmers.set(farmer.id, { ...farmer, due: (farmers.get(farmer.id)?.due || 0) + due });
+    }
+    return [...farmers.values()].sort((a, b) => b.due - a.due);
+  }, [allBillsApi.data]);
+
   const handleVillageChange = (value) => {
     setVillageFilter(value);
     const next = new URLSearchParams(searchParams);
@@ -142,6 +151,21 @@ export function Bills() {
   return (
     <Page title="Bills">
       <div className="space-y-4">
+        {owing.length > 0 ? (
+          <section className="rounded-lg border border-butter-deep bg-butter p-4">
+            <p className="text-sm font-medium text-ink">
+              {owing.length} {owing.length === 1 ? 'farmer' : 'farmers'} still to pay
+            </p>
+            <p className="text-3xl font-bold tabular-nums text-brand">{money(owing.reduce((sum, f) => sum + f.due, 0))}</p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {owing.slice(0, 5).map((f) => (
+                <li key={f.id} className="rounded border border-butter-deep bg-card px-2 py-1 text-sm text-ink">
+                  {f.name}: <strong className="tabular-nums">{money(f.due)}</strong>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Tabs
             value={tab}

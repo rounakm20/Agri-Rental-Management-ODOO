@@ -15,7 +15,11 @@ const tokenFrom = (text) => text.match(/\/track\/([^/?#\s]+)/)?.[1] || text.trim
 
 function BookingRow({ booking, lang, t }) {
   const status = t.trackSteps.find((s) => s.key === booking.status)?.label || t.trackOther[booking.status];
-  const size = booking.days ? `${booking.days} ${t.unitDay}` : `${number(booking.acres, 2)} ${t.unitAcre}`;
+  const size = [
+    booking.days && `${booking.days} ${t.unitDay}`,
+    booking.hours && `${booking.hours} ${t.unitHour}`,
+    booking.acres && `${number(booking.acres, 2)} ${t.unitAcre}`,
+  ].filter(Boolean).join(', ');
   return (
     <li>
       <Link
@@ -24,7 +28,7 @@ function BookingRow({ booking, lang, t }) {
       >
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
-            <p className="text-lg font-semibold text-ink">{serviceDisplayName(booking.service, lang)}</p>
+            <p className="text-lg font-semibold text-ink">{booking.tool_name || serviceDisplayName(booking.service, lang)}</p>
             <Status value={booking.status} label={status} />
           </div>
           <p className="text-base text-ink">
@@ -74,6 +78,8 @@ export function MyBookings() {
 
   const billsApi = useApi('/my/bills', { every: 15000 });
 
+  const due = (billsApi.data || []).reduce((sum, bill) => sum + bill.due, 0);
+
   const [link, setLink] = useState('');
   const [addError, setAddError] = useState(null);
   const [adding, setAdding] = useState(false);
@@ -121,9 +127,20 @@ export function MyBookings() {
         <div>
           <h1 className="font-display text-3xl leading-snug text-brand sm:text-4xl sm:leading-snug">{t.myTitle}</h1>
           <p className="mt-1 text-base text-muted">
-            {user.name}, {user.village}
+            {user.name}, {user.village}{' · '}
+            <Link to="/change-pin" className="font-medium text-brand underline underline-offset-4">
+              {t.changePinTitle}
+            </Link>
           </p>
         </div>
+
+        {due > 0 ? (
+          <a href="#bills" className="block rounded-lg border border-butter-deep bg-butter p-4 hover:border-brand">
+            <p className="text-base font-medium text-ink">{t.myDue}</p>
+            <p className="text-3xl font-bold tabular-nums text-brand">{money(due)}</p>
+            <p className="text-sm text-ink">{t.myDueText}</p>
+          </a>
+        ) : null}
 
         <Link
           to="/rent"
@@ -144,7 +161,7 @@ export function MyBookings() {
         ) : null}
 
         {data?.some((b) => b.status === 'billed') ? (
-          <section className="space-y-3">
+          <section id="bills" className="scroll-mt-20 space-y-3">
             <h2 className="font-display text-2xl leading-snug text-brand">{t.myBills}</h2>
             {billsApi.error && !billsApi.data ? (
               <ErrorBox error={billsApi.error} onRetry={billsApi.reload} retryLabel={t.tryAgain} />

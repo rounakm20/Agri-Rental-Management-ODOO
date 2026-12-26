@@ -1,3 +1,5 @@
+import { estimate } from '../lib/estimate.js';
+import { ensureTools, toolModel } from './tools.js';
 import { getSessionUser, getStore, saveStore } from './store.js';
 
 function makeToken() {
@@ -13,6 +15,8 @@ export function trackView(b) {
     village: b.farmer.village,
     acres: b.field ? b.field.acres : null,
     days: b.days ?? null,
+    hours: b.hours ?? null,
+    tool_name: b.tool_name ?? null,
     wanted_on: b.wanted_on,
     status: b.status,
     queue_position: b.queue_position,
@@ -25,92 +29,99 @@ export default [
   ['GET', '/public/services', () => getStore().services.map((s) => ({ ...s }))],
   ['GET', '/public/land-units', () => getStore().landUnits.map((u) => ({ ...u }))],
   [
+    'GET',
+    '/public/tools',
+    () => {
+      const models = new Map();
+      for (const tool of ensureTools(getStore())) {
+        if (tool.status === 'broken') continue;
+        const name = toolModel(tool.name);
+        const model = models.get(name) || { name, kind: tool.kind, total: 0 };
+        model.total += 1;
+        models.set(name, model);
+      }
+      return [...models.values()];
+    },
+  ],
+  [
     'POST',
     '/public/rent',
     ({ body }) => {
       const store = getStore();
-      const name = String(body?.name ?? '').trim();
-      const phone = String(body?.phone ?? '').trim();
-      const village = String(body?.village ?? '').trim();
-      const serviceId = Number(body?.service_id);
-      const wantedOn = String(body?.wanted_on ?? '').trim();
-
-      if (!name) throw { status: 400, message: 'Please enter your name' };
-      if (!/^\d{10}$/.test(phone)) throw { status: 400, message: 'Enter a 10-digit phone number' };
-      if (!village) throw { status: 400, message: 'Please enter your village' };
-      if (!wantedOn) throw { status: 400, message: 'Please choose a date' };
-
-      const service = store.services.find((s) => s.id === serviceId);
-      if (!service) throw { status: 400, message: 'Please choose a machine' };
-
-      const isTool = service.price_per === 'day';
-      let field = null;
-      let days = null;
-
-      if (isTool) {
-        days = Number(body?.days);
-        if (!Number.isFinite(days) || days < 1) {
-          throw { status: 400, message: 'Enter at least 1 day' };
-        }
-      } else {
-        const district = String(body?.district ?? '').trim();
-        const unit = String(body?.unit ?? '').trim();
-        const amount = Number(body?.amount);
-        if (!district || !unit || !Number.isFinite(amount) || amount <= 0) {
-          throw { status: 400, message: 'Enter district, unit, and land size' };
-        }
-        const lu = store.landUnits.find(
-          (item) => item.district === district && item.unit === unit
-        );
-        if (!lu) {
-          throw { status: 400, message: 'Invalid land unit for selected district' };
-        }
-        const acres = Number((amount * lu.acres_per_unit).toFixed(2));
-        field = {
-          id: store.seq.booking,
-          name: village,
-          district,
-          unit,
-          amount,
-          acres,
-        };
+      const { name, phone, village, address_line = '', tehsil = '', district = '', pincode = '', wanted_on, note = '' } = body;
+      if (!name || !/^\d{10}$/.test(phone) || !village || !wanted_on || !body.items?.length) {
+        throw { status: 400, message: 'Please fill in the form again' };
       }
-
       const account = getSessionUser();
-      const id = store.seq.booking++;
-      const bookingNo = `DR-${id}`;
-      const trackToken = makeToken();
-
-      const requestedCount = store.bookings.filter(
-        (b) => b.service.id === service.id && (b.status === 'requested' || b.status === 'confirmed')
-      ).length;
-
-      store.bookings.push({
-        id,
-        booking_no: bookingNo,
-        track_token: trackToken,
-        source: 'website',
-        farmer: { id: 900 + id, name, phone, village },
-        field,
-        service: { ...service },
-        crop: isTool ? '' : String(body?.crop ?? '').trim(),
-        wanted_on: wantedOn,
-        days,
-        price: service.price,
-        status: 'requested',
-        queue_position: requestedCount + 1,
-        ticket_id: null,
-        starts_at: null,
-        ends_at: null,
-        resources: [],
-        operator_user_id: null,
-        user_id: account?.role === 'farmer' ? account.id : null,
-        job: null,
-        note: String(body?.note ?? '').trim(),
-      });
+      const request = makeToken(); // the bookings of one request belong together
+      const bookings = [];
+      for (const { service_id, quantity = 1, tool_name = null, days = null, hours = null } of body.items) {
+        const service = store.services.find((s) => s.id === service_id);
+        const isTool = service.price_per === 'day';
+        const size = store.landUnits.find((u) => u.district === district && u.unit === body.unit)?.acres_per_unit || 0;
+        for (let i = 0; i < quantity; i++) {
+          const id = store.seq.booking++;
+          const booking = {
+            id,
+            booking_no: `DR-${id}`,
+            track_token: makeToken(),
+            request,
+            created_at: new Date().toISOString(),
+            source: 'website',
+            farmer: { id: 900 + id, name, phone, village },
+            contact_name: name,
+            village,
+            address: { address_line, tehsil, district, pincode },
+            field: isTool ? null : {
+              id, name: village, district, unit: body.unit, amount: body.amount, acres: Number((body.amount * size).toFixed(2)),
+            },
+            service: { ...service },
+            crop: isTool ? '' : body.crop || '',
+            wanted_on,
+            days,
+            hours,
+            hour_price: isTool && hours ? service.hour_price : null,
+            tool_name,
+            price: service.price,
+            status: 'requested',
+            queue_position: null,
+            ticket_id: null,
+            starts_at: null,
+            ends_at: null,
+            resources: [],
+            operator_user_id: null,
+            user_id: account?.role === 'farmer' ? account.id : null,
+            job: null,
+            note,
+          };
+          store.bookings.push(booking);
+          bookings.push({ booking_no: booking.booking_no, track_token: booking.track_token });
+        }
+      }
       saveStore();
-
-      return { booking_no: bookingNo, track_token: trackToken };
+      return { ...bookings[0], bookings };
+    },
+  ],
+  [
+    'GET',
+    '/public/slip/:token',
+    ({ params }) => {
+      const store = getStore();
+      const chosen = store.bookings.find((b) => b.track_token === params.token);
+      if (!chosen) throw { status: 404, message: 'Booking not found' };
+      const all = chosen.request ? store.bookings.filter((b) => b.request === chosen.request) : [chosen];
+      const items = all.map((b) => ({
+        booking_no: b.booking_no, service: b.service.name, tool_name: b.tool_name || null, status: b.status, wanted_on: b.wanted_on,
+        ...estimate({ ...b.service, price: b.price, hour_price: b.hour_price, days: b.days, hours: b.hours, acres: b.field?.acres }),
+      }));
+      const kept = items.filter((item) => item.status !== 'cancelled');
+      return {
+        name: chosen.farmer.name, village: chosen.farmer.village, address: chosen.address || null,
+        created_at: chosen.created_at || chosen.wanted_on, items,
+        total: kept.reduce((sum, item) => sum + (item.amount || 0), 0),
+        by_meter: kept.some((item) => item.amount === null),
+        deposit: all.filter((b) => b.service.price_per === 'day' && b.status !== 'cancelled').length * 1000,
+      };
     },
   ],
   [

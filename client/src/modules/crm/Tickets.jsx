@@ -17,7 +17,8 @@ import {
   useToast,
 } from '../../components/index.js';
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
-import { cleanPhone, date, dateTime, money, phone, todayISO } from '../../lib/format.js';
+import { NAME_MAX, typedName, typedPhone } from '../../lib/limits.js';
+import { cleanPhone, date, dateTime, fullAddress, money, phone, todayISO } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
 import { followUpsChanged } from './FollowUpBell.jsx';
 
@@ -369,7 +370,7 @@ export function Tickets() {
             inputMode="numeric"
             placeholder="9826100011"
             value={callPhone}
-            onChange={(e) => setCallPhone(cleanPhone(e.target.value))}
+            onChange={(e) => setCallPhone(typedPhone(e.target.value))}
             hint="Enter 10 digits to check existing customers."
           />
 
@@ -385,6 +386,7 @@ export function Tickets() {
               </div>
               <p className="text-sm font-semibold text-ink">{farmerLookup.farmer.name}</p>
               <div className="grid gap-1 text-xs text-muted">
+                <p>Address: {fullAddress(farmerLookup.farmer.address, farmerLookup.farmer.village)}</p>
                 <p>
                   Saved fields:{' '}
                   {farmerLookup.farmer.fields?.length
@@ -397,8 +399,8 @@ export function Tickets() {
                     ? `${farmerLookup.farmer.last_booking.booking_no} · ${farmerLookup.farmer.last_booking.service}`
                     : 'None'}
                 </p>
-                <p className="tabular-nums">
-                  Pending payment: <strong className="text-ink">{money(farmerLookup.farmer.pending_amount)}</strong>
+                <p className={`tabular-nums ${farmerLookup.farmer.pending_amount > 0 ? 'text-sm text-warn' : ''}`}>
+                  Pending payment: <strong>{money(farmerLookup.farmer.pending_amount)}</strong>
                 </p>
               </div>
             </div>
@@ -437,7 +439,8 @@ export function Tickets() {
               label={callSource === 'missed_call' ? 'Name (optional)' : 'Caller name'}
               placeholder="Enter full name"
               value={callName}
-              onChange={(e) => setCallName(e.target.value)}
+              maxLength={NAME_MAX}
+              onChange={(e) => setCallName(typedName(e.target.value))}
             />
           ) : null}
 

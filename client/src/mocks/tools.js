@@ -1,3 +1,4 @@
+import { estimate } from '../lib/estimate.js';
 import { todayISO } from '../lib/format.js';
 import { getStore, requireAuth, saveStore } from './store.js';
 
@@ -7,7 +8,10 @@ function addDaysISO(baseISO, days) {
   return dt.toISOString().slice(0, 10);
 }
 
-function ensureTools(store) {
+export const toolModel = (name) => name.replace(/\s*#\d+$/, '');
+export const toolCode = (id) => `T-${String(id).padStart(2, '0')}`;
+
+export function ensureTools(store) {
   if (!store.tools) {
     const today = todayISO();
     store.toolSeq = 10;
@@ -84,7 +88,7 @@ export default [
           const order = { out: 0, broken: 1, in: 2 };
           return (order[a.status] ?? 3) - (order[b.status] ?? 3);
         })
-        .map((t) => ({ ...t, rental: t.rental ? { ...t.rental } : null }));
+        .map((t) => ({ ...t, code: toolCode(t.id), rental: t.rental ? { ...t.rental, is_late: t.rental.late_days > 0 } : null }));
     },
   ],
   [
@@ -103,8 +107,9 @@ export default [
       const farmer = (store.crm?.farmers || []).find((f) => f.id === Number(body?.farmer_id));
       if (!farmer) throw { status: 400, message: 'Select a farmer' };
 
+      const hours = Number(body?.hours) || null;
       const days = Number(body?.days);
-      if (!Number.isFinite(days) || days < 1) throw { status: 400, message: 'Enter at least 1 day' };
+      if (!hours && !(days >= 1)) throw { status: 400, message: 'Choose for how many days or hours' };
 
       const today = todayISO();
       const bookingId = body?.booking_id ? Number(body.booking_id) : null;
@@ -114,7 +119,9 @@ export default [
         id: store.toolSeq++,
         farmer: { id: farmer.id, name: farmer.name, phone: farmer.phone },
         taken_on: today,
-        due_on: addDaysISO(today, days),
+        due_on: hours ? today : addDaysISO(today, days),
+        hours,
+        due_at: hours ? new Date(Date.now() + hours * 3_600_000).toISOString() : null,
         late_days: 0,
         condition_out: String(body?.condition_out || 'Good').trim(),
         booking_id: bookingId,
@@ -148,7 +155,8 @@ export default [
       const due = new Date(rental.due_on).getTime();
       const bookedDays = Math.max(1, Math.round((due - taken) / 86400000));
       const lateDays = Number(rental.late_days || 0);
-      const rent = bookedDays * 300;
+      const service = store.services.find((s) => s.price_per === 'day');
+      const rent = estimate({ ...service, days: bookedDays, hours: rental.hours }).amount;
       const lateFee = lateDays * 300;
       const deposit = 1000;
       // Damage is cut from the deposit. Rent, late fee and damage above the deposit go on the bill.

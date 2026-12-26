@@ -18,16 +18,14 @@ export default [
       const name = String(body?.name ?? '').trim();
       const phone = String(body?.phone ?? '').trim();
       const role = String(body?.role ?? '').trim();
-      const pin = String(body?.pin ?? '').trim();
+      const pin = store.startPin;
 
       if (!name) throw { status: 400, message: 'Name is required' };
       if (!/^\d{10}$/.test(phone)) throw { status: 400, message: 'Enter a 10-digit phone number' };
       if (!['staff', 'operator'].includes(role)) {
         throw { status: 400, message: 'Choose staff or operator. There is only one owner.' };
       }
-      if (!/^\d{4,6}$/.test(pin)) {
-        throw { status: 400, message: 'PIN must be 4 to 6 digits' };
-      }
+      if (!pin) throw { status: 400, message: 'Set the starting PIN first' };
       if (store.users.some((u) => u.phone === phone)) {
         throw { status: 409, message: 'Phone number already exists' };
       }
@@ -39,6 +37,7 @@ export default [
         role,
         pin,
         active: body?.active !== false,
+        must_change_pin: true,
       };
       store.users.push(user);
       saveStore();
@@ -73,12 +72,10 @@ export default [
         }
         user.role = body.role;
       }
-      if (body?.pin !== undefined && body.pin !== '') {
-        const pin = String(body.pin).trim();
-        if (!/^\d{4,6}$/.test(pin)) {
-          throw { status: 400, message: 'PIN must be 4 to 6 digits' };
-        }
-        user.pin = pin;
+      if (body?.reset_pin) {
+        if (!store.startPin) throw { status: 400, message: 'Set the starting PIN first' };
+        user.pin = store.startPin;
+        user.must_change_pin = true;
       }
       if (body?.active !== undefined) {
         user.active = Boolean(body.active);
@@ -110,6 +107,7 @@ export default [
         throw { status: 400, message: 'Price must be more than 0' };
       }
       service.price = price;
+      if (body.hour_price) service.hour_price = body.hour_price;
       saveStore();
       return { ...service };
     },
@@ -180,7 +178,7 @@ export default [
     '/resources',
     () => {
       requireAuth(['owner', 'staff']);
-      return getStore().resources.map(({ id, name, type }) => ({ id, name, type }));
+      return getStore().resources.filter((r) => r.active !== false).map(({ id, name, type }) => ({ id, name, type }));
     },
   ],
   [

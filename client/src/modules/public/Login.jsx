@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router';
 import { Button, ErrorBox, Input } from '../../components/index.js';
 import { homeForRole, useAuth } from '../../lib/auth.jsx';
 import { CONFIG } from '../../lib/config.js';
+import { typedPhone } from '../../lib/limits.js';
 import { cleanPhone } from '../../lib/format.js';
 import { AccountPage, PinInput } from './AccountPage.jsx';
 import { useLang } from './useLang.js';
@@ -106,7 +107,7 @@ export function Login() {
           placeholder={t.phonePlaceholder}
           value={phone}
           onChange={(e) => {
-            setPhone(e.target.value);
+            setPhone(typedPhone(e.target.value));
             setFieldErrors((prev) => ({ ...prev, phone: undefined }));
           }}
           error={fieldErrors.phone}

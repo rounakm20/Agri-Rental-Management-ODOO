@@ -1,0 +1,65 @@
+import { useState } from 'react';
+import { Button, Card, ErrorBox, Input, Loading, useToast } from '../../components/index.js';
+import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
+import { typedDigits } from '../../lib/limits.js';
+
+const REAL = { real: REAL_STAFF_BOOKINGS };
+
+// One PIN for everyone who is new
+export function StartPin({ pinApi }) {
+  const toast = useToast();
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const isSet = pinApi.data?.is_set;
+
+  const save = async (e) => {
+    e.preventDefault();
+    if (!/^\d{4,6}$/.test(pin)) return setError('Enter a PIN of 4 to 6 digits.');
+    setSaving(true);
+    setError(null);
+    try {
+      await api('PUT', '/start-pin', { pin }, REAL);
+      toast('Starting PIN saved');
+      setPin('');
+      pinApi.reload();
+    } catch (err) {
+      setError(err?.message || 'Could not save the PIN');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card title="Starting PIN for all staff and operators">
+      {pinApi.loading && !pinApi.data ? <Loading /> : null}
+      {pinApi.error ? <ErrorBox error={pinApi.error} onRetry={pinApi.reload} /> : null}
+      {pinApi.data ? (
+        <form onSubmit={save} className="space-y-3">
+          <p className="text-sm text-ink">
+            Everyone you add logs in the first time with this one PIN. The app then asks them to choose their own PIN.
+          </p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            <div className="sm:w-64">
+              <Input
+                label={isSet ? 'New starting PIN' : 'Starting PIN'}
+                inputMode="numeric"
+                autoComplete="off"
+                value={pin}
+                onChange={(e) => setPin(typedDigits(e.target.value, 6))}
+                error={error}
+                hint="4 to 6 digits, not 1234 or 1111."
+              />
+            </div>
+            <Button kind="main" type="submit" loading={saving} className="sm:mt-6.5">
+              {isSet ? 'Change' : 'Save'}
+            </Button>
+          </div>
+          <p className={`text-sm font-medium ${isSet ? 'text-good' : 'text-warn'}`}>
+            {isSet ? 'A starting PIN is set. It is not shown here, so remember it.' : 'Set this first, then add your team.'}
+          </p>
+        </form>
+      ) : null}
+    </Card>
+  );
+}

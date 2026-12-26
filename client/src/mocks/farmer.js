@@ -29,7 +29,7 @@ export default [
       return getStore()
         .bookings.filter((b) => b.user_id === user.id)
         .sort((a, b) => b.id - a.id)
-        .map((b) => ({ track_token: b.track_token, ...trackView(b) }));
+        .map((b) => ({ track_token: b.track_token, address: b.address || null, ...trackView(b) }));
     },
   ],
   [
@@ -54,9 +54,10 @@ export default [
       if (!booking) {
         throw { status: 404, message: 'No booking with this link was found for your phone number' };
       }
-      booking.user_id = user.id;
+      const all = getStore().bookings.filter((b) => b === booking || (b.request && b.request === booking.request));
+      for (const b of all) b.user_id = user.id;
       saveStore();
-      return { booking_no: booking.booking_no };
+      return { booking_no: all.map((b) => b.booking_no).join(', ') };
     },
   ],
 ];

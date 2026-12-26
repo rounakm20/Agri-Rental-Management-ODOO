@@ -10,7 +10,7 @@ import {
   Page,
   Status,
 } from '../../components/index.js';
-import { number, time, todayISO } from '../../lib/format.js';
+import { fullAddress, number, time, todayISO } from '../../lib/format.js';
 import { REAL_STAFF_BOOKINGS } from '../../lib/api.js';
 import { useApi } from '../../lib/useApi.js';
 import { useOpLang } from './useOpLang.js';
@@ -23,7 +23,7 @@ function actionLabel(status, t) {
 }
 
 export function MyJobs() {
-  const { t, toggleLang } = useOpLang();
+  const { lang, t, toggleLang } = useOpLang();
   const [selectedDate, setSelectedDate] = useState(todayISO());
   const jobsApi = useApi(`/my-jobs?date=${encodeURIComponent(selectedDate)}`, {
     real: REAL_STAFF_BOOKINGS,
@@ -90,7 +90,7 @@ export function MyJobs() {
                       {job.farmer?.name}
                     </h2>
                     <p className="text-base text-muted">
-                      {job.farmer?.village} · {job.booking_no}
+                      {fullAddress(job.address, job.village || job.farmer?.village, lang)} · {job.booking_no}
                     </p>
                   </div>
                   <Status value={job.status} label={t.statuses?.[job.status]} />

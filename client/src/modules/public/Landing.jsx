@@ -19,7 +19,7 @@ const BUTTER_BTN =
   'inline-flex min-h-13 items-center justify-center gap-2 rounded-lg bg-butter px-6 text-lg font-semibold text-brand transition-colors duration-150 hover:bg-butter-deep';
 
 function shortNote(service, l) {
-  if (service.price_per === 'day') return l.depositShort;
+  if (service.price_per === 'day') return service.hour_price ? `${money(service.hour_price)} / ${l.perHour}. ${l.depositShort}` : l.depositShort;
   if (service.price_per === 'hour') return l.meterShort;
   return l.acreShort;
 }
@@ -38,7 +38,7 @@ function MachineCard({ service, index, lang, t, l }) {
       </div>
       <div className="flex flex-1 flex-col p-5">
         <h3 className="text-xl font-bold leading-snug text-ink">{serviceDisplayName(service, lang)}</h3>
-        <p className="text-base text-muted">{l.work[kind]}</p>
+        <p className="text-base text-muted">{l.work[kind] || l.work.other}</p>
         <div className="mt-4 flex items-end justify-between gap-3">
           <div>
             <p className="text-2xl font-bold tabular-nums text-ink">

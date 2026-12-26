@@ -12,7 +12,7 @@ Render runs everything: one web service (the website and the API at one address)
    - `OWNER_PHONE`: your 10-digit number
    - `OWNER_PIN`: 6 digits that are hard to guess. Not `123456` or a part of your number. The server refuses easy ones.
 5. Press **Deploy Blueprint** and wait until the service `dharti` is **Live**. Its address is at the top of its page, for example `https://dharti-xxxx.onrender.com`.
-6. Open that address, log in with your number and PIN, and add your staff and operators in **Settings**, as many as you need. Each one logs in with their own number and PIN. There is only one owner.
+6. Open that address, log in with your number and PIN, and open **Settings**. Set the starting PIN first, then add your staff and operators, as many as you need. Each one logs in with their own number and the starting PIN, and then chooses their own PIN. There is only one owner.
 7. In the service, open **Environment** and delete `OWNER_PIN`. It is not needed any more.
 
 ### Check the visitor address once
@@ -23,7 +23,7 @@ Open `https://YOUR-ADDRESS/api/health`. The `ip` there must be your own internet
 
 A push to `main` puts the new version online by itself. Every start runs `server/production.js`: it adds missing tables, keeps all saved data, and stops with a clear message in **Logs** if a setting is missing.
 
-Prices, land units, machines, tools and spare parts are added only the first time. Demo logins are never added, and the server does not start on a database that has them. The machine names come from `server/db/seedResources.js`, because there is no page to change them yet. Put the real names there before the first deploy.
+Prices, land units, machines, tools and spare parts are added only the first time. Demo logins are never added, and the server does not start on a database that has them. The owner changes machine names and adds machines and tools in **Settings > Machines**.
 
 ## What the free plan means
 

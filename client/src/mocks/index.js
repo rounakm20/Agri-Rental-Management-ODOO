@@ -6,6 +6,7 @@ import settings from './settings.js';
 import dashboard from './dashboard.js';
 import crm from './crm.js';
 import bookings from './bookings.js';
+import machines from './machines.js';
 import schedule from './schedule.js';
 import tools from './tools.js';
 import billing from './billing.js';
@@ -21,6 +22,7 @@ const routes = [
   ...dashboard,
   ...crm,
   ...bookings,
+  ...machines,
   ...schedule,
   ...tools,
   ...billing,

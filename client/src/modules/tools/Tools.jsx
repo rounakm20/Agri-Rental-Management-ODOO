@@ -6,12 +6,16 @@ import {
   Input,
   Page,
   Panel,
+  Select,
   Status,
   Table,
+  Tabs,
+  ToolArt,
   useToast,
 } from '../../components/index.js';
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
-import { cleanPhone, date, money, phone } from '../../lib/format.js';
+import { cleanPhone, date, dateTime, money, phone } from '../../lib/format.js';
+import { typedDigits, typedPhone } from '../../lib/limits.js';
 import { useApi } from '../../lib/useApi.js';
 
 const REAL = { real: REAL_STAFF_BOOKINGS };
@@ -31,7 +35,10 @@ export function Tools() {
   const [fPhone, setFPhone] = useState('');
   const [farmer, setFarmer] = useState(null);
   const [lookupDone, setLookupDone] = useState(false);
+  const [timeUnit, setTimeUnit] = useState('days');
   const [days, setDays] = useState('1');
+  const [kind, setKind] = useState('all');
+  const service = (useApi('/public/services').data || []).find((s) => s.price_per === 'day');
   const [conditionOut, setConditionOut] = useState('Good');
   const [saving, setSaving] = useState(false);
 
@@ -43,7 +50,8 @@ export function Tools() {
   useEffect(() => {
     if (!booking) return;
     setFPhone(booking.farmer.phone);
-    setDays(String(booking.days || 1));
+    setTimeUnit(booking.hours ? 'hours' : 'days');
+    setDays(String(booking.hours || booking.days || 1));
   }, [booking]);
 
   useEffect(() => {
@@ -84,7 +92,7 @@ export function Tools() {
       await api('POST', '/tool-rentals', {
         tool_id: giveTool.id,
         farmer_id: farmer.id,
-        days: Number(days),
+        [timeUnit]: Number(days),
         condition_out: conditionOut.trim() || 'Good',
         booking_id: bookingIdParam ? Number(bookingIdParam) : null,
       }, REAL);
@@ -93,6 +101,7 @@ export function Tools() {
       setFPhone('');
       setFarmer(null);
       setDays('1');
+      setTimeUnit('days');
       if (bookingIdParam) {
         const next = new URLSearchParams(searchParams);
         next.delete('booking');
@@ -138,8 +147,20 @@ export function Tools() {
   };
 
   const columns = [
-    { key: 'name', label: 'Tool', render: (r) => <span className="font-medium text-ink">{r.name}</span> },
-    { key: 'kind', label: 'Type' },
+    {
+      key: 'name',
+      label: 'Tool',
+      render: (r) => (
+        <div className="flex items-center gap-3 text-left">
+          <ToolArt kind={r.kind} />
+          <div>
+            <p className="text-sm font-bold tabular-nums text-brand">{r.code}</p>
+            <p className="font-medium text-ink">{r.name}</p>
+            <p className="text-xs text-muted">{r.kind}</p>
+          </div>
+        </div>
+      ),
+    },
     { key: 'status', label: 'Status', render: (r) => <Status value={r.status} /> },
     {
       key: 'farmer',
@@ -157,15 +178,17 @@ export function Tools() {
     {
       key: 'due_on',
       label: 'Due date',
-      render: (r) => (r.rental ? date(r.rental.due_on) : '—'),
+      render: (r) => (r.rental ? (r.rental.due_at ? dateTime(r.rental.due_at) : date(r.rental.due_on)) : '—'),
     },
     {
       key: 'late_days',
-      label: 'Late days',
+      label: 'Late',
       align: 'right',
       render: (r) =>
-        r.rental?.late_days > 0 ? (
-          <span className="font-semibold text-bad">{r.rental.late_days}d late</span>
+        r.rental?.is_late ? (
+          <span className="font-semibold text-bad">
+            {r.rental.late_days > 0 ? `${r.rental.late_days}d late` : 'Late'}
+          </span>
         ) : (
           '—'
         ),
@@ -213,17 +236,32 @@ export function Tools() {
     },
   ];
 
+  const allTools = toolsApi.data || [];
+  const kinds = [...new Set(allTools.map((tool) => tool.kind))];
+  // For a booking, the tool the farmer asked for comes first
+  const wanted = (tool) => Boolean(booking?.tool_name) && tool.name.replace(/\s*#\d+$/, '') === booking.tool_name;
+  const shown = allTools
+    .filter((tool) => kind === 'all' || tool.kind === kind)
+    .sort((a, b) => wanted(b) - wanted(a));
+
   return (
     <Page title="Small tools">
       {bookingIdParam ? (
         <div className="mb-4 rounded-lg border border-brand bg-card px-4 py-3 text-sm text-ink">
           Choose an available tool below to hand over for booking <strong>{booking?.booking_no || `#${bookingIdParam}`}</strong>.
+          {booking?.tool_name ? <> The farmer asked for: <strong>{booking.tool_name}</strong>.</> : null}
         </div>
       ) : null}
 
+      <Tabs
+        value={kind}
+        onChange={setKind}
+        items={[{ value: 'all', label: 'All' }, ...kinds.map((k) => ({ value: k, label: k }))]}
+      />
+
       <Table
         columns={columns}
-        rows={toolsApi.data || []}
+        rows={shown}
         loading={toolsApi.loading}
         error={toolsApi.error}
         onRetry={toolsApi.reload}
@@ -233,13 +271,14 @@ export function Tools() {
       {/* Give Tool Panel */}
       <Panel
         open={Boolean(giveTool)}
-        title={giveTool ? `Give ${giveTool.name}` : 'Give tool'}
+        title={giveTool ? `Give ${giveTool.code} ${giveTool.name}` : 'Give tool'}
         onClose={() => setGiveTool(null)}
       >
         <form onSubmit={handleGive} className="space-y-4">
           <div className="rounded-lg border border-warn bg-page p-3 text-sm text-ink">
             <strong>Reminder:</strong> Collect the <strong>₹1,000 refundable deposit</strong> before
-            handing over the tool. Rent is ₹300 per day.
+            handing over the tool.
+            {service ? ` Rent is ${money(service.price)} per day${service.hour_price ? ` or ${money(service.hour_price)} per hour` : ''}.` : ''}
           </div>
 
           <Input
@@ -247,7 +286,7 @@ export function Tools() {
             inputMode="numeric"
             placeholder="9826100011"
             value={fPhone}
-            onChange={(e) => setFPhone(cleanPhone(e.target.value))}
+            onChange={(e) => setFPhone(typedPhone(e.target.value))}
           />
 
           {lookupDone && farmer ? (
@@ -260,13 +299,20 @@ export function Tools() {
             <p className="text-sm text-bad">No farmer found with this phone number.</p>
           ) : null}
 
-          <Input
-            label="Number of days"
-            type="number"
-            min="1"
-            value={days}
-            onChange={(e) => setDays(e.target.value)}
-          />
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label={timeUnit === 'hours' ? 'Number of hours' : 'Number of days'}
+              inputMode="numeric"
+              value={days}
+              onChange={(e) => setDays(typedDigits(e.target.value, timeUnit === 'hours' ? 2 : 3))}
+            />
+            <Select
+              label="For"
+              value={timeUnit}
+              onChange={(e) => setTimeUnit(e.target.value)}
+              options={[{ value: 'days', label: 'Days' }, ...(service?.hour_price ? [{ value: 'hours', label: 'Hours' }] : [])]}
+            />
+          </div>
           <Input
             label="Condition out"
             value={conditionOut}
@@ -294,7 +340,8 @@ export function Tools() {
             <div className="rounded-lg border border-line bg-page p-3 text-sm">
               <p className="font-semibold text-ink">{returnTool.rental.farmer?.name}</p>
               <p className="text-xs text-muted">
-                Taken: {date(returnTool.rental.taken_on)} · Due: {date(returnTool.rental.due_on)}
+                Taken: {date(returnTool.rental.taken_on)} · Due:{' '}
+                {returnTool.rental.due_at ? dateTime(returnTool.rental.due_at) : date(returnTool.rental.due_on)}
               </p>
               {returnTool.rental.late_days > 0 ? (
                 <p className="mt-1 text-xs font-medium text-bad">
@@ -343,7 +390,9 @@ export function Tools() {
                 <dd className="tabular-nums text-ink">{money(returnSummary.rent)}</dd>
               </div>
               <div className="flex justify-between px-4 py-3">
-                <dt className="text-muted">Late fee ({returnSummary.late_days}d)</dt>
+                <dt className="text-muted">
+                  Late fee ({returnSummary.late_hours ? `${returnSummary.late_hours} hr` : `${returnSummary.late_days}d`})
+                </dt>
                 <dd className="tabular-nums text-ink">{money(returnSummary.late_fee)}</dd>
               </div>
               <div className="flex justify-between px-4 py-3">

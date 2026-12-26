@@ -4,7 +4,8 @@ Built so far:
 
 - Login: `POST /api/login`, `GET /api/me`, `POST /api/logout`
 - Farmer's account: `POST /api/signup`, `GET /api/my/bookings`, `POST /api/my/bookings` to add an older booking
-- Farmer's booking without login: `GET /api/public/services`, `GET /api/public/land-units`, `POST /api/public/rent`, `GET /api/public/track/:token`
+- Farmer's booking without login: `GET /api/public/services`, `GET /api/public/tools`, `GET /api/public/land-units`, `POST /api/public/rent`, `GET /api/public/track/:token`, `GET /api/public/slip/:token` for the booking bill
+- Own PIN, for every login: `POST /api/change-pin`
 - CRM for owner and staff: `GET /api/farmers?phone=`, `POST /api/farmers`, `POST /api/farmers/:id/fields`, `GET /api/tickets`, `GET /api/tickets/:id`, `POST /api/tickets`, `POST /api/tickets/:id/notes`, `GET /api/follow-ups`
 - Bookings for owner and staff: `POST /api/bookings` for a booking on the phone, `GET /api/bookings`, `GET /api/bookings/:id`, `PATCH /api/bookings/:id` to confirm or cancel
 - Schedule for owner and staff: `GET /api/resources`, `GET /api/schedule?date=`, `GET /api/free-resources`, `POST /api/jobs`, `PUT /api/jobs/:booking_id`, `POST /api/schedule/block`
@@ -12,7 +13,7 @@ Built so far:
 - Repairs for owner and staff: `GET /api/repairs`, `POST /api/repairs/:id/fix`, `GET /api/service-due`, `POST /api/service-done`, `GET /api/spare-parts`, `PATCH /api/spare-parts/:id`
 - Breakdowns and diesel, for operators too: `POST /api/breakdowns`, `POST /api/diesel`
 - Insights for owner and staff: `GET /api/insights?days=`
-- Owner only: `GET /api/dashboard?period=`, `/api/users`, `/api/services`, `/api/land-units`, `POST /api/expenses`
+- Owner only: `GET /api/dashboard?period=`, `/api/users`, `/api/services`, `/api/land-units`, `POST /api/expenses`, `/api/start-pin`, `/api/machines`, `GET /api/machine-types`, `POST /api/tools`
 - WhatsApp: `GET /api/messages`, `POST /api/bills/:id/remind`, `GET` and `POST /api/webhooks/whatsapp`. For trying it in fake mode: `GET /api/message-mode`, `POST /api/messages/test`
 - `POST /api/bookings/:id/move-up` puts a booking first in its queue, with a reason
 - `POST /api/farmers/reset-pin` for a farmer who forgot the PIN
@@ -66,6 +67,18 @@ There is no OTP, so an account does not prove whose phone number it is. That is 
 
 A farmer who forgot the PIN calls the office from the same number, and staff set a new one from the ticket. There is no OTP, so staff must check that the call comes from that number.
 
+## Several things in one booking
+
+`POST /api/public/rent` takes `items`, up to 10 things. Each one becomes its own booking, because each is confirmed, scheduled and billed on its own. They share one ticket, and that is how the server knows they belong together. The ticket closes when the last one is confirmed or cancelled.
+
+- The booking bill (`db/selectSlip.js`) shows the whole request with the expected price. It is only an estimate. The real bill is made after the work, see below. It has the name and address but no phone number, and it opens with the secret link of any booking in the request.
+- The full address is saved on the booking as typed. The address of a saved farmer is changed only by staff (`PATCH /api/farmers/:id`), because anyone can type anyone's number on the website.
+- Names have 2 to 50 letters without digits, and a mobile number has 10 digits and starts with 6 to 9 (`services/farmerInput.js`). The website has the same limits in `client/src/lib/limits.js`.
+
+## Starting PIN
+
+The owner sets one starting PIN in Settings. Every new staff member and operator logs in with it the first time, and until they choose their own PIN the server refuses everything else. Only its hash is saved, so nobody can look it up. When the owner changes it, everyone who still has the old one gets the new one. Their own PINs stay.
+
 ## Calls and follow-ups
 
 A ticket is a call, a missed call or a website request. For a missed call the number is enough. If the number is a saved farmer, the ticket is linked to them and shows "Existing".
@@ -97,6 +110,8 @@ A payment reminder goes out at most once a day for each bill. After a harvest is
 
 Rent is days × price and the late fee is late days × price. Both go on the farmer's bill when the tool comes back. Damage is cut from the ₹1,000 deposit, and only what is above it goes on the bill. The deposit itself is cash in hand and is not a payment on the bill.
 
+A tool can also be given for 1 to 24 hours, at `services.hour_price`. The first price of ₹60 is an example, and the owner changes it in Settings. A part of a day never costs more than the day price. Late hours are added, but the first 15 minutes are free.
+
 A tool that comes back with "Broken" in its condition stays aside until staff press "Mark repaired" (`/tools/:id/fixed`, not in the API contract). A tool given without a booking has no booking to check, so the farmer's account does not show a bill with such a line.
 
 ## Breakdowns and service
@@ -110,7 +125,8 @@ Service counts engine hours from the first job, for tractors and the harvester. 
 - Insights count only work that was really started, not jobs that are still a plan. In 30 days, 240 hours or more is overused and under 60 is idle, and other periods are in proportion.
 - The income of a job goes to its drill, harvester or reaper, and to the tractor for rotavator work. Small tools are in the total income but not in the list of machines. Cost is diesel, repairs and expenses. Pending is all unpaid money, also from before the chosen period.
 - Adding an operator in Settings also puts them on the schedule board. An operator who still has jobs cannot be deactivated.
-- A new PIN logs that person out everywhere. Farmers are not in the user list. Staff reset their PIN from a ticket of that number.
+- The owner adds machines and small tools in Settings. A new kind of machine, such as a thresher, also becomes a service that farmers can book. A machine that still has jobs cannot be removed.
+- Resetting a PIN logs that person out everywhere. Farmers are not in the user list. Staff reset their PIN from a ticket of that number.
 - A new price is used for new bookings only.
 
 ## WhatsApp

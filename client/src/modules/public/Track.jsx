@@ -101,7 +101,7 @@ export function Track() {
                 <div className="flex justify-between gap-4 py-3 first:pt-0">
                   <dt className="text-muted">{t.trackService}</dt>
                   <dd className="text-right font-medium text-ink">
-                    {serviceDisplayName(data.service, lang)}
+                    {data.tool_name || serviceDisplayName(data.service, lang)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4 py-3">
@@ -122,6 +122,12 @@ export function Track() {
                     <dd className="text-right font-medium tabular-nums text-ink">
                       {data.days} {t.unitDay}
                     </dd>
+                  </div>
+                ) : null}
+                {data.hours ? (
+                  <div className="flex justify-between gap-4 py-3">
+                    <dt className="text-muted">{t.toolHours}</dt>
+                    <dd className="text-right font-medium tabular-nums text-ink">{data.hours}</dd>
                   </div>
                 ) : null}
                 <div className="flex justify-between gap-4 py-3">
@@ -152,6 +158,12 @@ export function Track() {
                 </div>
               </dl>
             </Card>
+            <Link
+              to={`/booking-bill/${token}`}
+              className="flex min-h-12 items-center justify-center rounded-lg bg-brand px-6 text-base font-semibold text-butter transition-colors duration-150 hover:bg-brand-deep"
+            >
+              {t.slipTitle}
+            </Link>
             <AccountLink t={t} token={token} />
           </>
         ) : null}

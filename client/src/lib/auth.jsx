@@ -46,6 +46,10 @@ export function AuthProvider({ children }) {
     return made;
   }, []);
 
+  const changePin = useCallback(async (currentPin, newPin) => {
+    setUser(await api('POST', '/change-pin', { current_pin: currentPin, new_pin: newPin }));
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api('POST', '/logout');
@@ -55,7 +59,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, changePin, logout }}>
       {children}
     </AuthContext.Provider>
   );
@@ -84,6 +88,9 @@ export function ProtectedRoute({ roles, children }) {
   if (!user) {
     return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   }
+
+  // The starting PIN is the same for everyone, so an own one comes first
+  if (user.must_change_pin && location.pathname !== '/change-pin') return <Navigate to="/change-pin" replace />;
 
   if (roles && roles.length > 0 && !roles.includes(user.role)) {
     // The office pages mean nothing to a farmer, so go straight home

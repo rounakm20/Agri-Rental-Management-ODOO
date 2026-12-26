@@ -16,8 +16,11 @@ import {
   useToast,
 } from '../../components/index.js';
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
+import { isName, isPhone, NAME_MAX, typedName, typedPhone } from '../../lib/limits.js';
 import { cleanPhone, date as formatDate, money, phone as formatPhone, todayISO } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
+import { MachinesTab } from './MachinesTab.jsx';
+import { StartPin } from './StartPin.jsx';
 
 const REAL = { real: REAL_STAFF_BOOKINGS };
 
@@ -37,23 +40,24 @@ const EXPENSE_KINDS = [
 function UsersTab() {
   const toast = useToast();
   const usersApi = useApi('/users', REAL);
+  const pinApi = useApi('/start-pin', REAL);
   const [panelOpen, setPanelOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ name: '', phone: '', role: 'staff', pin: '' });
+  const [form, setForm] = useState({ name: '', phone: '', role: 'staff' });
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState(null);
 
   const openAdd = () => {
     setEditing(null);
-    setForm({ name: '', phone: '', role: 'staff', pin: '' });
+    setForm({ name: '', phone: '', role: 'staff' });
     setError(null);
     setPanelOpen(true);
   };
 
   const openEdit = (user) => {
     setEditing(user);
-    setForm({ name: user.name, phone: user.phone, role: user.role, pin: '' });
+    setForm({ name: user.name, phone: user.phone, role: user.role });
     setError(null);
     setPanelOpen(true);
   };
@@ -61,14 +65,8 @@ function UsersTab() {
   const handleSave = async (e) => {
     e.preventDefault();
     const cleaned = cleanPhone(form.phone);
-    if (!form.name.trim()) return setError('Name is required.');
-    if (!/^\d{10}$/.test(cleaned)) return setError('Enter a 10-digit phone number.');
-    if (!editing && !/^\d{4,6}$/.test(form.pin.trim())) {
-      return setError('Enter a 4 to 6 digit PIN.');
-    }
-    if (editing && form.pin.trim() && !/^\d{4,6}$/.test(form.pin.trim())) {
-      return setError('PIN must be 4 to 6 digits.');
-    }
+    if (!isName(form.name.trim())) return setError(`Enter a name of 2 to ${NAME_MAX} letters, without numbers.`);
+    if (!isPhone(cleaned)) return setError('Enter a correct 10-digit mobile number.');
 
     setSaving(true);
     setError(null);
@@ -76,7 +74,6 @@ function UsersTab() {
       if (editing) {
         const body = { name: form.name.trim(), phone: cleaned };
         if (editing.role !== 'owner') body.role = form.role;
-        if (form.pin.trim()) body.pin = form.pin.trim();
         await api('PATCH', `/users/${editing.id}`, body, REAL);
         toast('User updated');
       } else {
@@ -84,15 +81,29 @@ function UsersTab() {
           name: form.name.trim(),
           phone: cleaned,
           role: form.role,
-          pin: form.pin.trim(),
           active: true,
         }, REAL);
-        toast('User added');
+        toast('User added. They log in with the starting PIN.');
       }
       setPanelOpen(false);
       await usersApi.reload();
     } catch (err) {
       setError(err?.message || 'Could not save user');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const resetPin = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await api('PATCH', `/users/${editing.id}`, { reset_pin: true }, REAL);
+      toast(`${editing.name} can log in with the starting PIN again`);
+      setPanelOpen(false);
+      await usersApi.reload();
+    } catch (err) {
+      setError(err?.message || 'Could not reset the PIN');
     } finally {
       setSaving(false);
     }
@@ -126,7 +137,12 @@ function UsersTab() {
     {
       key: 'active',
       label: 'Status',
-      render: (row) => <Status value={row.active ? 'active' : 'inactive'} />,
+      render: (row) => (
+        <div>
+          <Status value={row.active ? 'active' : 'inactive'} />
+          {row.must_change_pin ? <p className="text-xs text-warn">Still on the starting PIN</p> : null}
+        </div>
+      ),
     },
     {
       key: 'actions',
@@ -135,7 +151,7 @@ function UsersTab() {
       render: (row) => (
         <div className="flex justify-end gap-2">
           <Button kind="plain" onClick={() => openEdit(row)}>
-            Edit / PIN
+            {row.role === 'owner' ? 'Edit' : 'Edit / PIN'}
           </Button>
           {row.role === 'owner' ? null : (
             <Button
@@ -152,6 +168,8 @@ function UsersTab() {
   ];
 
   return (
+    <div className="space-y-6">
+    <StartPin pinApi={pinApi} />
     <Card
       title="Users"
       actions={
@@ -188,14 +206,15 @@ function UsersTab() {
           <Input
             label="Name"
             value={form.name}
-            onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+            maxLength={NAME_MAX}
+            onChange={(e) => setForm((p) => ({ ...p, name: typedName(e.target.value) }))}
           />
           <Input
             label="Phone (10 digits)"
             type="tel"
             inputMode="numeric"
             value={form.phone}
-            onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+            onChange={(e) => setForm((p) => ({ ...p, phone: typedPhone(e.target.value) }))}
           />
           {editing?.role === 'owner' ? null : (
             <Select
@@ -205,21 +224,25 @@ function UsersTab() {
               onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
             />
           )}
-          <Input
-            label={editing ? 'New PIN (optional)' : 'PIN'}
-            type="password"
-            inputMode="numeric"
-            hint={editing ? 'Leave blank to keep the current PIN.' : '4 to 6 digits.'}
-            value={form.pin}
-            onChange={(e) => setForm((p) => ({ ...p, pin: e.target.value }))}
-          />
+          {editing ? null : (
+            <p className="text-sm text-muted">They log in with the starting PIN and then choose their own.</p>
+          )}
           {error ? <ErrorBox error={error} /> : null}
           <Button kind="main" type="submit" loading={saving} className="w-full">
             Save
           </Button>
+          {editing && editing.role !== 'owner' ? (
+            <div className="space-y-2 border-t border-line pt-4">
+              <p className="text-sm text-muted">Forgot the PIN? This logs them out and gives the starting PIN again.</p>
+              <Button className="w-full" loading={saving} onClick={resetPin}>
+                Reset to the starting PIN
+              </Button>
+            </div>
+          ) : null}
         </form>
       </Panel>
     </Card>
+    </div>
   );
 }
 
@@ -236,9 +259,14 @@ function PricesTab() {
       toast('Enter a price more than 0', 'bad');
       return;
     }
+    const hourPrice = Number(drafts[`${service.id}:hour`] ?? service.hour_price);
+    if (service.price_per === 'day' && !(hourPrice > 0)) {
+      toast('Enter a price per hour more than 0', 'bad');
+      return;
+    }
     setSavingId(service.id);
     try {
-      await api('PATCH', `/services/${service.id}`, { price }, REAL);
+      await api('PATCH', `/services/${service.id}`, { price, ...(service.price_per === 'day' ? { hour_price: hourPrice } : null) }, REAL);
       toast(`${service.name} updated`);
       await servicesApi.reload();
     } catch (err) {
@@ -270,9 +298,22 @@ function PricesTab() {
                 <h3 className="text-base font-semibold text-ink">{service.name}</h3>
                 <p className="text-sm text-muted">
                   Current: {money(service.price)} per {service.price_per}
+                  {service.hour_price ? `, ${money(service.hour_price)} per hour` : ''}
                 </p>
               </div>
-              <div className="flex items-end gap-2">
+              <div className="flex flex-wrap items-end gap-2">
+                {service.price_per === 'day' ? (
+                  <div className="w-36">
+                    <Input
+                      label="Price (₹ / hour)"
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={drafts[`${service.id}:hour`] ?? String(service.hour_price ?? '')}
+                      onChange={(e) => setDrafts((prev) => ({ ...prev, [`${service.id}:hour`]: e.target.value }))}
+                    />
+                  </div>
+                ) : null}
                 <div className="w-36">
                   <Input
                     label={`Price (₹ / ${service.price_per})`}
@@ -627,12 +668,13 @@ export function SettingsPage() {
   const [tab, setTab] = useState('users');
 
   return (
-    <Page title="Settings" subtitle="Manage team logins, rates, land conversions and machine expenses.">
+    <Page title="Settings" subtitle="Manage team logins, machines, rates, land conversions and machine expenses.">
       <Tabs
         value={tab}
         onChange={setTab}
         items={[
           { value: 'users', label: 'Users' },
+          { value: 'machines', label: 'Machines' },
           { value: 'prices', label: 'Prices' },
           { value: 'land_units', label: 'Land units' },
           { value: 'expenses', label: 'Expenses' },
@@ -640,6 +682,7 @@ export function SettingsPage() {
       />
 
       {tab === 'users' ? <UsersTab /> : null}
+      {tab === 'machines' ? <MachinesTab /> : null}
       {tab === 'prices' ? <PricesTab /> : null}
       {tab === 'land_units' ? <LandUnitsTab /> : null}
       {tab === 'expenses' ? <ExpensesTab /> : null}

@@ -211,6 +211,7 @@ function hydrateFarmer(store, farmer) {
     name: farmer.name,
     phone: farmer.phone,
     village: farmer.village,
+    address: farmer.address || null,
     fields: (farmer.fields || []).map((f) => ({ ...f })),
     last_booking: last
       ? {
@@ -222,6 +223,8 @@ function hydrateFarmer(store, farmer) {
     pending_amount: pendingAmount,
   };
 }
+
+const addressFrom = ({ address_line = '', tehsil = '', district = '', pincode = '' }) => ({ address_line, tehsil, district, pincode });
 
 function ticketSummary(ticket) {
   const { notes: _notes, ...rest } = ticket;
@@ -267,9 +270,24 @@ export default [
         name,
         phone,
         village,
+        address: addressFrom(body),
         fields: [],
       };
       crm.farmers.push(farmer);
+      saveStore();
+      return hydrateFarmer(store, farmer);
+    },
+  ],
+  [
+    'PATCH',
+    '/farmers/:id',
+    ({ params, body }) => {
+      requireAuth(['owner', 'staff']);
+      const store = getStore();
+      const farmer = ensureCrm(store).farmers.find((f) => f.id === Number(params.id));
+      if (!farmer) throw { status: 404, message: 'Farmer not found' };
+      farmer.village = body.village;
+      farmer.address = addressFrom(body);
       saveStore();
       return hydrateFarmer(store, farmer);
     },

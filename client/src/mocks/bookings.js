@@ -121,8 +121,15 @@ function ensureBookingsSeed(store) {
 }
 
 function stripInternal(b) {
-  const { operator_user_id: _op, track_token: _tok, note: _note, ...rest } = b;
-  return { ...rest };
+  const { operator_user_id: _op, note: _note, ...rest } = b;
+  const store = getStore();
+  const due = store.bills.filter((bill) => bill.farmer.phone === b.farmer.phone).reduce((sum, bill) => sum + bill.due, 0);
+  const same = store.bookings.filter((o) => o.request && o.request === b.request && o.id !== b.id);
+  return {
+    ...rest,
+    farmer: { ...b.farmer, pending_amount: due },
+    same_request: same.map((o) => ({ id: o.id, booking_no: o.booking_no, status: o.status, name: o.tool_name || o.service.name })),
+  };
 }
 
 export default [
@@ -184,8 +191,8 @@ export default [
       let days = null;
 
       if (isTool) {
-        days = Number(body?.days);
-        if (!Number.isFinite(days) || days < 1) throw { status: 400, message: 'Enter at least 1 day' };
+        days = Number(body?.days) || null;
+        if (!days && !body?.hours) throw { status: 400, message: 'Choose for how many days or hours' };
       } else {
         field = (farmer.fields || []).find((f) => f.id === Number(body?.field_id));
         if (!field) throw { status: 400, message: 'Select a saved field' };
@@ -206,6 +213,10 @@ export default [
         crop: isTool ? '' : String(body?.crop ?? '').trim(),
         wanted_on: wantedOn,
         days,
+        hours: Number(body?.hours) || null,
+        hour_price: isTool && body?.hours ? service.hour_price : null,
+        tool_name: body?.tool_name || null,
+        address: farmer.address || null,
         price: service.price,
         status: 'confirmed',
         queue_position: confirmedCount + 1,

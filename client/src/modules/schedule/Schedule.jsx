@@ -61,6 +61,9 @@ const TYPE_LABELS = {
   operator: 'Operator',
 };
 
+// A kind of machine the owner added has only its short name, such as 'thresher'
+const typeName = (type) => TYPE_LABELS[type] || type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
+
 export function Schedule() {
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -326,7 +329,7 @@ export function Schedule() {
                       <div key={res.id} className="grid grid-cols-[200px_1fr]">
                         <div className="border-r border-line px-4 py-3">
                           <p className="truncate text-sm font-medium text-ink">{res.name}</p>
-                          <p className="text-xs text-muted">{TYPE_LABELS[res.type] || res.type}</p>
+                          <p className="text-xs text-muted">{typeName(res.type)}</p>
                         </div>
                         <div className="relative h-14">
                           <div className="grid h-full grid-cols-[repeat(17,minmax(0,1fr))] divide-x divide-line/60">
@@ -373,7 +376,7 @@ export function Schedule() {
                   <div key={res.id} className="rounded-lg border border-line bg-card p-4">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-sm font-semibold text-ink">{res.name}</p>
-                      <span className="text-xs text-muted">{TYPE_LABELS[res.type] || res.type}</span>
+                      <span className="text-xs text-muted">{typeName(res.type)}</span>
                     </div>
                     {rowEntries.length === 0 ? (
                       <p className="mt-2 text-xs text-muted">Free all day</p>
@@ -466,7 +469,7 @@ export function Schedule() {
               {freeGroups.map((group) => (
                 <Select
                   key={group.type}
-                  label={TYPE_LABELS[group.type] || group.type}
+                  label={typeName(group.type)}
                   value={selectedResources[group.type] || ''}
                   error={group.items.length ? undefined : 'None free at this time'}
                   onChange={(e) =>
@@ -500,7 +503,7 @@ export function Schedule() {
             onChange={(e) => setBlockResourceId(e.target.value)}
             options={resources.map((r) => ({
               value: String(r.id),
-              label: `${r.name} (${TYPE_LABELS[r.type] || r.type})`,
+              label: `${r.name} (${typeName(r.type)})`,
             }))}
           />
           <Select

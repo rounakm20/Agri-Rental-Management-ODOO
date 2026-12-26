@@ -16,7 +16,7 @@ import {
   useToast,
 } from '../../components/index.js';
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
-import { money, number, time, todayISO } from '../../lib/format.js';
+import { fullAddress, money, number, time, todayISO } from '../../lib/format.js';
 import { useApi } from '../../lib/useApi.js';
 import { shrinkPhoto } from './shrinkPhoto.js';
 import { useOpLang } from './useOpLang.js';
@@ -53,7 +53,7 @@ export function JobDetail() {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const jobDate = searchParams.get('date') || todayISO();
-  const { t, toggleLang } = useOpLang();
+  const { lang, t, toggleLang } = useOpLang();
   const toast = useToast();
 
   const draftKey = `dharti_op_draft_${id}`;
@@ -311,7 +311,7 @@ export function JobDetail() {
               <div className="space-y-1">
                 <Status value={job.status} label={t.statuses?.[job.status]} />
                 <p className="text-base text-muted">
-                  {job.starts_at ? time(job.starts_at) : '—'} · {job.farmer?.village}
+                  {job.starts_at ? time(job.starts_at) : '—'} · {fullAddress(job.address, job.village || job.farmer?.village, lang)}
                 </p>
               </div>
               <a

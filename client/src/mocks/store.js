@@ -1,6 +1,6 @@
 import { todayISO } from '../lib/format.js';
 
-const STORAGE_KEY = 'dharti_mock_state_v1';
+const STORAGE_KEY = 'dharti_mock_state_v2';
 const SESSION_KEY = 'dharti_mock_user_id';
 
 function seedData() {
@@ -25,7 +25,7 @@ function seedData() {
       { id: 1, name: 'Tractor with Rotavator', price: 1000, price_per: 'hour' },
       { id: 2, name: 'Seed Drill', price: 900, price_per: 'acre' },
       { id: 3, name: 'Combine Harvester', price: 2000, price_per: 'acre' },
-      { id: 4, name: 'Small Tools', price: 300, price_per: 'day' },
+      { id: 4, name: 'Small Tools', price: 300, price_per: 'day', hour_price: 60 },
     ],
     landUnits: [
       { district: 'Indore', unit: 'bigha', acres_per_unit: 0.62 },

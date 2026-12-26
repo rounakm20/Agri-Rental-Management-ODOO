@@ -156,7 +156,27 @@ function ToolsShape({ c }) {
   );
 }
 
+function OtherShape({ c }) {
+  return (
+    <>
+      {/* A towed machine with an inlet on top and an outlet at the back */}
+      <path d="M150 40 H290 L258 96 H182 Z" fill={c.main} />
+      <path d="M176 54 H264 L254 72 H186 Z" fill={c.soft} />
+      <rect x="112" y="94" width="230" height="110" rx="14" fill={c.main} />
+      <rect x="140" y="118" width="96" height="60" rx="8" fill={c.soft} />
+      <path d="M262 126 h54 M262 144 h54 M262 162 h54" stroke={c.cut} strokeWidth="5" strokeLinecap="round" />
+      <path d="M112 130 L52 160 V186 L112 176 Z" fill={c.main} />
+      <path d="M342 184 H440 M440 170 V200" stroke={c.main} strokeWidth="10" strokeLinecap="round" />
+      <circle cx="180" cy="212" r="47" fill={c.cut} />
+      <circle cx="284" cy="212" r="47" fill={c.cut} />
+      <Wheel x={180} y={212} r={42} c={c} />
+      <Wheel x={284} y={212} r={42} c={c} />
+    </>
+  );
+}
+
 const SHAPES = {
+  other: OtherShape,
   tractor: TractorShape,
   seed_drill: SeedDrillShape,
   harvester: HarvesterShape,
@@ -168,7 +188,8 @@ export function machineKind(service) {
   if (name.includes('seed')) return 'seed_drill';
   if (name.includes('harvester')) return 'harvester';
   if (name.includes('tool') || service?.price_per === 'day') return 'tools';
-  return 'tractor';
+  if (name.includes('tractor')) return 'tractor';
+  return 'other'; // a kind the owner added
 }
 
 export function MachineArt({ kind = 'tractor', onDark = false, className = '' }) {

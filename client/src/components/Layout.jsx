@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Link, useNavigate } from 'react-router';
-import { LogOut, Menu, Tractor, X } from 'lucide-react';
+import { KeyRound, LogOut, Menu, Tractor, X } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { CONFIG } from '../lib/config.js';
 import FollowUpBell from '../modules/crm/FollowUpBell.jsx';
@@ -50,6 +50,13 @@ export function Layout({ nav = [], children }) {
         <p className="truncate text-sm font-medium text-butter">{user?.name}</p>
         <p className="text-xs capitalize text-butter/75">{user?.role}</p>
       </div>
+      <Link
+        to="/change-pin"
+        className="mb-2 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-butter/85 transition-colors duration-150 hover:bg-brand-deep hover:text-butter"
+      >
+        <KeyRound className="h-4 w-4" aria-hidden="true" />
+        Change PIN
+      </Link>
       <button
         type="button"
         onClick={handleLogout}

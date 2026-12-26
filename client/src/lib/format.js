@@ -107,3 +107,16 @@ export function seasonName(season, lang = 'en') {
   const names = lang === 'hi' ? { monsoon: 'मानसून', winter: 'सर्दी' } : { monsoon: 'Monsoon', winter: 'Winter' };
   return kind === 'winter' ? `${names.winter} ${year}-${String(Number(year) + 1).slice(2)}` : `${names.monsoon} ${year}`;
 }
+
+// 'House 12, Sanwer, Tehsil Sanwer, District Indore, Madhya Pradesh 453551'. Empty parts are left out.
+export function fullAddress(address, village, lang = 'en') {
+  const { address_line: line, tehsil, district, pincode } = address || {};
+  const [T, D, state] = lang === 'hi' ? ['तहसील', 'जिला', 'मध्य प्रदेश'] : ['Tehsil', 'District', 'Madhya Pradesh'];
+  return [
+    line,
+    village,
+    tehsil && `${T} ${tehsil}`,
+    district && `${D} ${district}`,
+    pincode && `${state} ${pincode}`,
+  ].filter(Boolean).join(', ');
+}

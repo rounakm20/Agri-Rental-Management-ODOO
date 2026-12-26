@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { ArrowUp, Plus } from 'lucide-react';
+import { ArrowUp, Plus, ReceiptIndianRupee } from 'lucide-react';
 import {
+  AddressFields,
   Button,
+  EMPTY_ADDRESS,
   Empty,
   ErrorBox,
   Input,
@@ -14,10 +16,13 @@ import {
   Table,
   Tabs,
   TextArea,
+  addressError,
+  cleanAddress,
   useToast,
 } from '../../components/index.js';
 import { api, REAL_STAFF_BOOKINGS } from '../../lib/api.js';
-import { cleanPhone, date, dateTime, money, number, phone, todayISO } from '../../lib/format.js';
+import { cleanPhone, date, dateTime, fullAddress, money, number, phone, todayISO } from '../../lib/format.js';
+import { DAYS_MAX, HOURS_MAX, isName, isWhole, NAME_MAX, typedDigits, typedName, typedPhone } from '../../lib/limits.js';
 import { useApi } from '../../lib/useApi.js';
 
 const SOURCE_LABELS = {
@@ -28,6 +33,22 @@ const SOURCE_LABELS = {
 };
 
 const REAL = { real: REAL_STAFF_BOOKINGS };
+
+// '3.1 ac', '2 days' or '3 hours'
+function sizeText(b) {
+  const count = (n, unit) => n && `${n} ${unit}${n > 1 ? 's' : ''}`;
+  return [b.field && `${number(b.field.acres, 2)} ac`, count(b.days, 'day'), count(b.hours, 'hour')].filter(Boolean).join(', ') || '—';
+}
+
+// Money from earlier work that is still open
+function DueNote({ amount }) {
+  if (!(amount > 0)) return null;
+  return (
+    <p className="mt-2 inline-block rounded border border-warn bg-card px-2 py-1 text-sm font-semibold tabular-nums text-warn">
+      Still has to pay {money(amount)}
+    </p>
+  );
+}
 
 export function Bookings() {
   const toast = useToast();
@@ -42,6 +63,7 @@ export function Bookings() {
 
   const servicesApi = useApi('/public/services');
   const landUnitsApi = useApi('/public/land-units');
+  const toolModels = useApi('/public/tools').data || [];
 
   const query = useMemo(() => {
     const sp = new URLSearchParams();
@@ -57,7 +79,8 @@ export function Bookings() {
   const [fPhone, setFPhone] = useState(() => cleanPhone(searchParams.get('phone') || ''));
   const [farmerState, setFarmerState] = useState({ loading: false, checked: false, farmer: null });
   const [newFarmerName, setNewFarmerName] = useState('');
-  const [newFarmerVillage, setNewFarmerVillage] = useState('');
+  const [address, setAddress] = useState(EMPTY_ADDRESS); // of a new farmer, or being corrected
+  const [editAddress, setEditAddress] = useState(false);
   const [addingFarmer, setAddingFarmer] = useState(false);
 
   const [selectedServiceId, setSelectedServiceId] = useState('');
@@ -68,8 +91,11 @@ export function Bookings() {
   const [fieldUnit, setFieldUnit] = useState('');
   const [fieldAmount, setFieldAmount] = useState('');
   const [crop, setCrop] = useState('');
+  const [hours, setHours] = useState('');
   const [wantedOn, setWantedOn] = useState(todayISO());
   const [days, setDays] = useState('1');
+  const [timeUnit, setTimeUnit] = useState('days');
+  const [toolName, setToolName] = useState('');
   const [creatingBooking, setCreatingBooking] = useState(false);
 
   useEffect(() => {
@@ -80,6 +106,7 @@ export function Bookings() {
 
   useEffect(() => {
     const digits = cleanPhone(fPhone);
+    setEditAddress(false);
     if (digits.length !== 10) {
       setFarmerState({ loading: false, checked: false, farmer: null });
       return undefined;
@@ -130,8 +157,9 @@ export function Bookings() {
   }, [landUnitsApi.data, activeDistrict, activeUnit, fieldAmount]);
 
   const handleAddFarmer = async () => {
-    if (!newFarmerName.trim() || !newFarmerVillage.trim()) {
-      toast('Enter farmer name and village', 'bad');
+    const problem = isName(newFarmerName.trim()) ? addressError(address) : `Enter a name of 2 to ${NAME_MAX} letters, without numbers`;
+    if (problem) {
+      toast(problem, 'bad');
       return;
     }
     setAddingFarmer(true);
@@ -139,13 +167,32 @@ export function Bookings() {
       const created = await api('POST', '/farmers', {
         name: newFarmerName.trim(),
         phone: cleanPhone(fPhone),
-        village: newFarmerVillage.trim(),
+        ...cleanAddress(address),
       }, REAL);
       setFarmerState({ loading: false, checked: true, farmer: created });
       setAddingField(true);
       toast('Farmer added');
     } catch (err) {
       toast(err.message || 'Could not add farmer', 'bad');
+    } finally {
+      setAddingFarmer(false);
+    }
+  };
+
+  const handleSaveAddress = async () => {
+    const problem = addressError(address);
+    if (problem) {
+      toast(problem, 'bad');
+      return;
+    }
+    setAddingFarmer(true);
+    try {
+      const farmer = await api('PATCH', `/farmers/${farmerState.farmer.id}`, cleanAddress(address), REAL);
+      setFarmerState((prev) => ({ ...prev, farmer }));
+      setEditAddress(false);
+      toast('Address saved');
+    } catch (err) {
+      toast(err.message || 'Could not save the address', 'bad');
     } finally {
       setAddingFarmer(false);
     }
@@ -188,8 +235,8 @@ export function Bookings() {
     }
   };
 
-  const handleCreateBooking = async (e) => {
-    e.preventDefault();
+  // With another, the panel stays open for the next thing the farmer wants
+  const createBooking = async (another) => {
     if (!farmerState.farmer) {
       toast('Find or add a farmer first', 'bad');
       return;
@@ -203,6 +250,13 @@ export function Bookings() {
       return;
     }
 
+    const byHour = isToolService && timeUnit === 'hours';
+    const askHours = byHour || activeService.price_per === 'hour';
+    if (isToolService && !isWhole(days, byHour ? HOURS_MAX : DAYS_MAX)) {
+      toast(byHour ? `Enter 1 to ${HOURS_MAX} hours` : `Enter 1 to ${DAYS_MAX} days`, 'bad');
+      return;
+    }
+
     setCreatingBooking(true);
     try {
       await api('POST', '/bookings', {
@@ -211,11 +265,13 @@ export function Bookings() {
         service_id: activeService.id,
         wanted_on: wantedOn,
         crop: isToolService ? '' : crop.trim(),
-        days: isToolService ? Number(days) : null,
+        days: isToolService && !byHour ? Number(days) : null,
+        hours: byHour ? Number(days) : askHours && isWhole(hours, HOURS_MAX) ? Number(hours) : null,
+        tool_name: isToolService ? toolName || toolModels[0]?.name || null : null,
         ticket_id: ticketId ? Number(ticketId) : null,
       }, REAL);
-      toast('Booking created and confirmed');
-      closeNewPanel();
+      toast(another ? 'Booking created. Add the next one.' : 'Booking created and confirmed');
+      if (!another) closeNewPanel();
       setTab('confirmed');
       bookingsApi.reload();
     } catch (err) {
@@ -319,14 +375,25 @@ export function Bookings() {
       label: 'Booking',
       render: (r) => <span className="font-medium tabular-nums text-ink">{r.booking_no}</span>,
     },
-    { key: 'farmer', label: 'Farmer', render: (r) => r.farmer?.name || '—' },
+    {
+      key: 'farmer',
+      label: 'Farmer',
+      render: (r) => (
+        <div>
+          {r.farmer?.name || '—'}
+          {r.farmer?.pending_amount > 0 ? (
+            <p className="text-xs font-semibold tabular-nums text-warn">Due {money(r.farmer.pending_amount)}</p>
+          ) : null}
+        </div>
+      ),
+    },
     { key: 'village', label: 'Village', render: (r) => r.village || r.farmer?.village || '—' },
-    { key: 'service', label: 'Service', render: (r) => r.service?.name || '—' },
+    { key: 'service', label: 'Service', render: (r) => r.tool_name || r.service?.name || '—' },
     {
       key: 'size',
-      label: 'Size / Days',
+      label: 'Size / Time',
       align: 'right',
-      render: (r) => (r.field ? `${number(r.field.acres, 2)} ac` : r.days ? `${r.days} day${r.days > 1 ? 's' : ''}` : '—'),
+      render: sizeText,
     },
     {
       key: 'wanted_on',
@@ -403,13 +470,19 @@ export function Bookings() {
 
       {/* New Booking Panel */}
       <Panel open={newOpen} title="New booking" onClose={closeNewPanel}>
-        <form onSubmit={handleCreateBooking} className="space-y-4">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createBooking(false);
+          }}
+          className="space-y-4"
+        >
           <Input
             label="Farmer phone (10 digits)"
             inputMode="numeric"
             placeholder="9826100011"
             value={fPhone}
-            onChange={(e) => setFPhone(cleanPhone(e.target.value))}
+            onChange={(e) => setFPhone(typedPhone(e.target.value))}
           />
 
           {farmerState.loading ? <p className="text-sm text-muted">Looking up farmer...</p> : null}
@@ -422,13 +495,10 @@ export function Bookings() {
               <Input
                 label="Farmer name"
                 value={newFarmerName}
-                onChange={(e) => setNewFarmerName(e.target.value)}
+                maxLength={NAME_MAX}
+                onChange={(e) => setNewFarmerName(typedName(e.target.value))}
               />
-              <Input
-                label="Village"
-                value={newFarmerVillage}
-                onChange={(e) => setNewFarmerVillage(e.target.value)}
-              />
+              <AddressFields value={address} onChange={setAddress} />
               <Button onClick={handleAddFarmer} loading={addingFarmer}>
                 Add farmer
               </Button>
@@ -438,9 +508,29 @@ export function Bookings() {
           {farmerState.farmer ? (
             <div className="rounded-lg border border-brand bg-page p-3">
               <p className="text-sm font-semibold text-ink">{farmerState.farmer.name}</p>
-              <p className="text-xs text-muted">
-                {farmerState.farmer.village} · {phone(farmerState.farmer.phone)}
-              </p>
+              <p className="text-sm tabular-nums text-muted">{phone(farmerState.farmer.phone)}</p>
+              <p className="text-sm text-muted">{fullAddress(farmerState.farmer.address, farmerState.farmer.village)}</p>
+              <DueNote amount={farmerState.farmer.pending_amount} />
+              {editAddress ? (
+                <div className="mt-3 space-y-3 border-t border-line pt-3">
+                  <AddressFields value={address} onChange={setAddress} />
+                  <div className="flex justify-end gap-2">
+                    <Button onClick={() => setEditAddress(false)}>Close</Button>
+                    <Button kind="main" loading={addingFarmer} onClick={handleSaveAddress}>Save address</Button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddress({ ...EMPTY_ADDRESS, ...farmerState.farmer.address, village: farmerState.farmer.village });
+                    setEditAddress(true);
+                  }}
+                  className="mt-2 block cursor-pointer text-sm font-medium text-brand hover:underline"
+                >
+                  {farmerState.farmer.address?.pincode ? 'Edit address' : 'Complete the address'}
+                </button>
+              )}
             </div>
           ) : null}
 
@@ -455,14 +545,34 @@ export function Bookings() {
           />
 
           {isToolService ? (
-            <Input
-              label="Number of days"
-              type="number"
-              min="1"
-              value={days}
-              onChange={(e) => setDays(e.target.value)}
-              hint="₹1,000 refundable deposit applies when giving the tool."
-            />
+            <>
+              {toolModels.length > 0 ? (
+                <Select
+                  label="Tool"
+                  value={toolName || toolModels[0].name}
+                  onChange={(e) => setToolName(e.target.value)}
+                  options={toolModels.map((m) => ({ value: m.name, label: `${m.name} (${m.kind})` }))}
+                />
+              ) : null}
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label={timeUnit === 'hours' ? 'Number of hours' : 'Number of days'}
+                  inputMode="numeric"
+                  value={days}
+                  onChange={(e) => setDays(typedDigits(e.target.value, timeUnit === 'hours' ? 2 : 3))}
+                />
+                <Select
+                  label="For"
+                  value={timeUnit}
+                  onChange={(e) => setTimeUnit(e.target.value)}
+                  options={[
+                    { value: 'days', label: 'Days' },
+                    ...(activeService.hour_price ? [{ value: 'hours', label: `Hours (${money(activeService.hour_price)} each)` }] : []),
+                  ]}
+                />
+              </div>
+              <p className="text-xs text-muted">₹1,000 refundable deposit applies when giving the tool.</p>
+            </>
           ) : farmerState.farmer ? (
             <div className="space-y-3 rounded-lg border border-line bg-page p-4">
               <div className="flex items-center justify-between gap-2">
@@ -528,6 +638,15 @@ export function Bookings() {
             </div>
           ) : null}
 
+          {activeService?.price_per === 'hour' ? (
+            <Input
+              label="About how many hours? (optional)"
+              inputMode="numeric"
+              value={hours}
+              onChange={(e) => setHours(typedDigits(e.target.value, 2))}
+            />
+          ) : null}
+
           {!isToolService ? (
             <Input
               label="Crop"
@@ -545,8 +664,11 @@ export function Bookings() {
             onChange={(e) => setWantedOn(e.target.value)}
           />
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
             <Button onClick={closeNewPanel}>Cancel</Button>
+            <Button loading={creatingBooking} onClick={() => createBooking(true)}>
+              Save and add another
+            </Button>
             <Button kind="main" type="submit" loading={creatingBooking}>
               Create booking
             </Button>
@@ -573,9 +695,8 @@ export function Bookings() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-base font-semibold text-ink">{selectedBooking.farmer?.name}</h3>
-                  <p className="text-sm text-muted">
-                    {selectedBooking.farmer?.village} · {phone(selectedBooking.farmer?.phone)}
-                  </p>
+                  <p className="text-sm tabular-nums text-muted">{phone(selectedBooking.farmer?.phone)}</p>
+                  <DueNote amount={selectedBooking.farmer?.pending_amount} />
                 </div>
                 <Status value={selectedBooking.status} />
               </div>
@@ -583,7 +704,13 @@ export function Bookings() {
               <dl className="grid grid-cols-2 gap-3 border-t border-line pt-3 text-sm">
                 <div>
                   <dt className="text-xs text-muted">Service</dt>
-                  <dd className="font-medium text-ink">{selectedBooking.service?.name}</dd>
+                  <dd className="font-medium text-ink">{selectedBooking.tool_name || selectedBooking.service?.name}</dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-xs text-muted">Address</dt>
+                  <dd className="break-words text-ink">
+                    {fullAddress(selectedBooking.address, selectedBooking.village || selectedBooking.farmer?.village)}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted">Source</dt>
@@ -596,7 +723,9 @@ export function Bookings() {
                 <div>
                   <dt className="text-xs text-muted">Rate</dt>
                   <dd className="tabular-nums text-ink">
-                    {money(selectedBooking.price)} / {selectedBooking.service?.price_per}
+                    {selectedBooking.hour_price
+                      ? `${money(selectedBooking.hour_price)} / hour`
+                      : `${money(selectedBooking.price)} / ${selectedBooking.service?.price_per}`}
                   </dd>
                 </div>
                 {selectedBooking.status === 'confirmed' && selectedBooking.queue_position ? (
@@ -627,6 +756,12 @@ export function Bookings() {
                   <div>
                     <dt className="text-xs text-muted">Days</dt>
                     <dd className="tabular-nums text-ink">{selectedBooking.days}</dd>
+                  </div>
+                ) : null}
+                {selectedBooking.hours ? (
+                  <div>
+                    <dt className="text-xs text-muted">Hours asked for</dt>
+                    <dd className="tabular-nums text-ink">{selectedBooking.hours}</dd>
                   </div>
                 ) : null}
                 {selectedBooking.crop ? (
@@ -704,6 +839,26 @@ export function Bookings() {
               </div>
             ) : null}
 
+            {selectedBooking.same_request?.length ? (
+              <div className="rounded-lg border border-line bg-card p-4">
+                <h4 className="text-sm font-semibold text-ink">Also in this request</h4>
+                <ul className="mt-2 space-y-1">
+                  {selectedBooking.same_request.map((other) => (
+                    <li key={other.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedId(other.id)}
+                        className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-3 text-left text-sm hover:underline"
+                      >
+                        <span className="text-brand">{other.booking_no} · {other.name}</span>
+                        <Status value={other.status} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
             {/* Actions */}
             <div className="flex flex-wrap gap-2">
               {selectedBooking.status === 'requested' ? (
@@ -725,6 +880,18 @@ export function Bookings() {
                     Schedule
                   </Button>
                 )
+              ) : null}
+
+              {selectedBooking.track_token ? (
+                <a
+                  href={`/booking-bill/${selectedBooking.track_token}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 py-2 text-base font-medium text-ink transition-colors duration-150 hover:bg-page md:min-h-10 md:text-sm"
+                >
+                  <ReceiptIndianRupee className="h-4 w-4" aria-hidden="true" />
+                  Booking bill
+                </a>
               ) : null}
 
               {selectedBooking.status === 'confirmed' && selectedBooking.queue_position > 1 ? (
