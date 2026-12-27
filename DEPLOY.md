@@ -78,8 +78,13 @@ Any host with Node.js 22 and PostgreSQL works. Build with `npm run build`, start
 | `TRUST_PROXY` | how many proxies are in front, normally `1` |
 | `PORT` | most hosts set it |
 | `MESSAGE_MODE` | `fake` or `whatsapp` |
+| `LOGIN_LOCK` | `off` removes the 15-minute lock after wrong logins. Anything else, or nothing, keeps it on. See below. |
 | `DUMMY_TEAM` | `true` adds 7 made-up people once, for a demo. See below. |
 | `DUMMY_RECORDS` | `add` or `remove`, for 300 made-up records. See below. |
+
+## The login lock
+
+Normally 5 wrong logins lock a phone number for 15 minutes, and 30 lock an internet address. `render.yaml` has this switched off for the demo. While it is off, a program can try PINs without a break, and a 4-digit PIN has only 10,000 possibilities. After the demo set `LOGIN_LOCK` to `on` in `render.yaml` and push. The locks for signup, booking and changing a PIN always stay on.
 
 ## The dummy team
 

@@ -104,3 +104,16 @@ test('5 wrong PINs lock only that phone', async () => {
   expect((await login(SECOND_OPERATOR)).status).toBe(429);
   expect((await login(OWNER)).status).toBe(200);
 });
+
+test('LOGIN_LOCK=off opens the lock, and a wrong PIN is still refused', async () => {
+  process.env.LOGIN_LOCK = 'off';
+  try {
+    // This number is locked by the test above
+    expect((await login(SECOND_OPERATOR)).status).toBe(200);
+    for (let i = 0; i < 35; i++) expect((await login({ ...SECOND_OPERATOR, pin: '0000' })).status).toBe(401);
+    expect((await login(SECOND_OPERATOR)).status).toBe(200);
+  } finally {
+    delete process.env.LOGIN_LOCK;
+  }
+  expect((await login(SECOND_OPERATOR)).status).toBe(429);
+});

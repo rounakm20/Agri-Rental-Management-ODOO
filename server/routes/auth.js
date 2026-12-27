@@ -59,7 +59,11 @@ function checkSignupInput(req, res, next) {
 export function authRoutes(pool) {
   const router = Router();
 
+  // LOGIN_LOCK=off lets people try as often as they like, for a demo. Without it the lock is on.
+  const lockIsOff = () => process.env.LOGIN_LOCK === 'off';
+
   const limitWrongPins = rateLimit({
+    skip: lockIsOff,
     windowMs: 15 * 60 * 1000,
     limit: 5,
     skipSuccessfulRequests: true,
@@ -69,6 +73,7 @@ export function authRoutes(pool) {
 
   // Stops one address from trying a common PIN on many numbers. An office shares one address.
   const limitWrongPinsByAddress = rateLimit({
+    skip: lockIsOff,
     windowMs: 15 * 60 * 1000,
     limit: 30,
     skipSuccessfulRequests: true,

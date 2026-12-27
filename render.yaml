@@ -29,6 +29,8 @@ services:
         generateValue: true
       - key: MESSAGE_MODE # whatsapp needs the five WHATSAPP_ values, or the server does not start
         value: fake
+      - key: LOGIN_LOCK # off: no 15-minute lock after wrong PINs. Set it to on after the demo.
+        value: 'off'
       - key: DUMMY_TEAM # adds the 7 people of server/db/seedDummyTeam.js once. Their PIN is public.
         value: 'true'
       - key: DUMMY_RECORDS # add: 300 made-up records for a demo. remove: takes only them away.
