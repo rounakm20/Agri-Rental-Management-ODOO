@@ -27,10 +27,12 @@ services:
           property: connectionString
       - key: SESSION_SECRET
         generateValue: true
-      - key: MESSAGE_MODE # needs the five WHATSAPP_ values, or the server does not start
-        value: whatsapp
+      - key: MESSAGE_MODE # whatsapp needs the five WHATSAPP_ values, or the server does not start
+        value: fake
       - key: DUMMY_TEAM # adds the 7 people of server/db/seedDummyTeam.js once. Their PIN is public.
         value: 'true'
+      - key: DUMMY_RECORDS # add: 300 made-up records for a demo. remove: takes only them away.
+        value: add
       # Render asks for these three once, on the first deploy
       - key: OWNER_NAME
         sync: false

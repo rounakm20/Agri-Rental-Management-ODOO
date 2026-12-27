@@ -4,8 +4,10 @@ import { existsSync } from 'node:fs';
 import { createPool } from './db/connection.js';
 import { addFirstOwner, checkNoDemoLogins } from './db/firstOwner.js';
 import { setupDatabase } from './db/setupDatabase.js';
+import { addDummyRecords, removeDummyRecords } from './db/seedDummyRecords.js';
 import { addDummyTeamOnce } from './db/seedDummyTeam.js';
 import { addStartData } from './db/startData.js';
+import { isRealMode } from './services/messages.js';
 
 process.env.NODE_ENV = 'production';
 const { DATABASE_URL, SESSION_SECRET, OWNER_NAME, OWNER_PHONE, OWNER_PIN } = process.env;
@@ -26,6 +28,16 @@ try {
   }
   if (process.env.DUMMY_TEAM === 'true' && await addDummyTeamOnce(pool)) {
     console.log('Added the dummy team. Their PIN is public, so switch them off in Settings after the demo.');
+  }
+  // Only for a demo, so a problem here never stops the server
+  try {
+    if (process.env.DUMMY_RECORDS === 'add') {
+      if (isRealMode()) console.log('The dummy records are only added with MESSAGE_MODE=fake');
+      else if (await addDummyRecords(pool)) console.log('Added 300 dummy records');
+    }
+    if (process.env.DUMMY_RECORDS === 'remove' && await removeDummyRecords(pool)) console.log('Removed the dummy records');
+  } catch (err) {
+    console.error(`The dummy records were not changed: ${err.message || err.code}`);
   }
   await pool.query('DELETE FROM session WHERE expire < now()');
   await pool.end();

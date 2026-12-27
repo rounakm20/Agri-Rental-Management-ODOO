@@ -9,6 +9,8 @@
     "db:setup": "node --env-file-if-exists=.env db/setup.js",
     "db:seed": "node --env-file-if-exists=.env db/seed.js",
     "db:dummy-team": "node --env-file-if-exists=.env db/dummyTeam.js",
+    "db:dummy-records": "node --env-file-if-exists=.env db/dummyRecords.js",
+    "db:dummy-records:remove": "node --env-file-if-exists=.env db/dummyRecords.js remove",
     "test": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --no-file-parallelism"
   },
   "dependencies": {

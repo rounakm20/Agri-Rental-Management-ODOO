@@ -39,6 +39,8 @@ npm run dev
 
 For more people to log in as, run `npm run db:dummy-team`. It adds 5 operators and 2 staff who all start with one PIN, prints the list, and gives them that PIN back when you run it again. It works only with a database on this laptop. A real server adds them once if `DUMMY_TEAM=true`, see `DEPLOY.md`.
 
+To fill the pages for a demo, run `npm run db:dummy-records`. It adds 300 made-up records: farmers, bookings, tickets, payments, tool rentals, repairs, diesel and expenses, plus the bills and the schedule that belong to them. Dummy customers have phone numbers from 9000000101 to 9000000199. Running it again adds nothing. `npm run db:dummy-records:remove` takes away only these records, also what was done on them later. No WhatsApp message is ever sent to these numbers. The two commands work only with a database on this laptop. A real server uses `DUMMY_RECORDS`, see `DEPLOY.md`.
+
 `npm test` clears the database in `TEST_DATABASE_URL`, so never point it at the real one.
 
 To put the app on the internet, see `DEPLOY.md` in the main folder. It starts `production.js`, never `db:seed`.

@@ -1,8 +1,9 @@
 import { QUEUE_POSITION } from '../db/queuePosition.js';
+import { isDummyPhone } from './dummyPhones.js';
 import { dayHi, fill, rupees, serviceHi, timeHi, unitHi } from './messageTemplates.js';
 
 // fake: messages are only saved and shown on the Messages page. Nothing is sent.
-// whatsapp: they wait as "queued", and services/whatsapp.js sends them.
+// whatsapp: they wait as "queued", and services/whatsapp.js sends them. Not to dummy customers.
 export const isRealMode = () => process.env.MESSAGE_MODE === 'whatsapp';
 export const publicLink = (path) => `${process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173'}${path}`;
 
@@ -16,7 +17,7 @@ const save = (db, { phone, text, template = null, values = null, options = null 
   return db.query(
     `INSERT INTO messages (phone, text, direction, status, template, template_values, options)
      VALUES ($1, $2, 'out', $3, $4, $5, $6)`,
-    [phone, text, isRealMode() ? 'queued' : 'saved', template, values, options && JSON.stringify(options)]
+    [phone, text, isRealMode() && !isDummyPhone(phone) ? 'queued' : 'saved', template, values, options && JSON.stringify(options)]
   );
 };
 

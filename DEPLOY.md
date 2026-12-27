@@ -60,7 +60,7 @@ Then restart the web service. Render allows one free database at a time, so chec
 ngrok is not needed, because this address is public. First do steps 1 and 2 of "WhatsApp" in `server/README.md`. Then:
 
 1. In the service open **Environment** and add `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_API_VERSION`, `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN`.
-2. Check that `MESSAGE_MODE` is `whatsapp` in `render.yaml`. The server does not start if one of the five values is missing.
+2. Change `MESSAGE_MODE` to `whatsapp` in `render.yaml` and push it. The server does not start if one of the five values is missing.
 3. In Meta set the webhook to `https://YOUR-ADDRESS/api/webhooks/whatsapp` with the same verify token, and subscribe to `messages`.
 
 A sleeping free service answers the first "Hi" late, after it wakes up.
@@ -79,7 +79,12 @@ Any host with Node.js 22 and PostgreSQL works. Build with `npm run build`, start
 | `PORT` | most hosts set it |
 | `MESSAGE_MODE` | `fake` or `whatsapp` |
 | `DUMMY_TEAM` | `true` adds 7 made-up people once, for a demo. See below. |
+| `DUMMY_RECORDS` | `add` or `remove`, for 300 made-up records. See below. |
 
 ## The dummy team
 
 `render.yaml` has `DUMMY_TEAM` switched on. The next start adds the 5 operators and 2 staff of `server/db/seedDummyTeam.js`. Their numbers and first PIN are public on GitHub, so until someone chooses a new PIN, anybody can log in as them and see customer names, numbers and bills. After the demo, press **Deactivate** for each one in **Settings > Users** and take `DUMMY_TEAM` out of `render.yaml`. They are added only once, so they do not come back.
+
+## The dummy records
+
+`DUMMY_RECORDS` is `add` in `render.yaml`. The next start adds 300 made-up farmers, bookings, tickets, payments and more, only once and only with `MESSAGE_MODE=fake`. Their customers have phone numbers from 9000000101 to 9000000199, and WhatsApp never sends anything to these numbers. To take them away after the demo, change the value to `remove` and push. Real customers, bookings and logins stay.
